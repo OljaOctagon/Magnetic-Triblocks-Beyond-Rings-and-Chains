@@ -1,0 +1,9 @@
+__pycache__/
+.ruff_cache/
+*.pyc
+*.swp
+.DS_Store
+paper/data/analysis/
+paper/data/sweeps/
+paper/figures/
+paper/tables/

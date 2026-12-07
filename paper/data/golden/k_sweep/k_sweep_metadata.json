@@ -1,0 +1,92 @@
+{
+  "k_values": [
+    5,
+    10,
+    20,
+    28,
+    32,
+    36,
+    50,
+    55,
+    60,
+    70,
+    100,
+    150,
+    200
+  ],
+  "feature_sets": {
+    "orientation__gofr": {
+      "label": "O+g",
+      "groups": [
+        "orientation",
+        "gofr"
+      ],
+      "circular_context": false
+    },
+    "orientation__Rg": {
+      "label": "O+R",
+      "groups": [
+        "orientation",
+        "Rg"
+      ],
+      "circular_context": false
+    },
+    "gofr": {
+      "label": "g(r)",
+      "groups": [
+        "gofr"
+      ],
+      "circular_context": false
+    },
+    "orientation__gofr__crystallinity_coarse_histogram_features": {
+      "label": "O+g+C",
+      "groups": [
+        "orientation",
+        "gofr",
+        "crystallinity_coarse_histogram_features"
+      ],
+      "circular_context": false
+    },
+    "orientation__Rg__gofr__crystallinity_coarse_histogram_features": {
+      "label": "O+R+g+C",
+      "groups": [
+        "orientation",
+        "Rg",
+        "gofr",
+        "crystallinity_coarse_histogram_features"
+      ],
+      "circular_context": false
+    },
+    "global__orientation__gofr__crystallinity_coarse_histogram_features": {
+      "label": "G+O+g+C",
+      "groups": [
+        "global",
+        "orientation",
+        "gofr",
+        "crystallinity_coarse_histogram_features"
+      ],
+      "circular_context": true
+    },
+    "full_reference": {
+      "label": "full reference",
+      "groups": [
+        "global",
+        "orientation",
+        "Rg",
+        "gofr",
+        "crystallinity_coarse_histogram_features"
+      ],
+      "circular_context": true
+    }
+  },
+  "n_states": 255,
+  "n_samples": 2760,
+  "random_seed": 42,
+  "models": [
+    "ridge",
+    "knn"
+  ],
+  "n_splits": 8,
+  "bootstrap_resamples": 2000,
+  "eigenvalue_tolerance": 1e-10
+}

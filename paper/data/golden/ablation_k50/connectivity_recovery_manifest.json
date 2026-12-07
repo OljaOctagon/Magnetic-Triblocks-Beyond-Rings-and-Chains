@@ -1,0 +1,307 @@
+{
+  "ablation_root": "/home/karner/Documents/github/MagneticParticles/rigid_magnetic/results/MAG2P_order_parameters_with_crystallinity_20261027-195638-248212_k50_cryst-coarse-histograms/ablation",
+  "ablation_manifest": {
+    "scope": "full",
+    "n_source_rows": 2760,
+    "n_study_rows": 2760,
+    "development_row_limit": null,
+    "development_sampling": null,
+    "selected_k": 50,
+    "crystallinity_mode": "coarse-histograms",
+    "ablation_groups": [
+      "global",
+      "orientation",
+      "Rg",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "n_feature_combinations": 31,
+    "n_full_feature_combinations": 31,
+    "directed_nonself_neighbor_count": 49,
+    "reference_feature_set": "global__orientation__Rg__gofr__crystallinity_coarse_histogram_features",
+    "best_reduced_feature_set": "gofr",
+    "physical_quality_rank": "Mean rank of mean_bonds_1_8 and mean_size Spearman scores; lower is better.",
+    "full_overlap_rank": "Independent rank of mean directed-neighborhood overlap with the full reference; lower is better.",
+    "rank_valid": "fraction_in_largest >= 0.99",
+    "target_normalizations": {
+      "mean_bonds_1_8": 3.556,
+      "mean_size": 10.213004055463044
+    }
+  },
+  "descriptor_data_path": "/home/karner/Documents/github/MagneticParticles/rigid_magnetic/results/MAG2P_order_parameters_with_crystallinity.pickle",
+  "topology_data_path": "/home/karner/Documents/github/MagneticParticles/rigid_magnetic/results/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle",
+  "topology_target": {
+    "form": "state-level cluster-size-weighted composition",
+    "categories": [
+      "chain",
+      "liquid",
+      "complex_network",
+      "ring",
+      "strongly_clustered"
+    ],
+    "excluded_category": "tree",
+    "lambda_max": 20.0,
+    "n_target_states": 255
+  },
+  "alignment": {
+    "method": "canonical run-directory file_id, followed by λ, shift, and replica validation",
+    "matched_runs": 2760,
+    "contributing_replicas_per_target_state": 8,
+    "all_target_states_have_eight_replicas": true,
+    "state_level_predictor_averaging": "Replica-level coordinates are averaged only after exact run alignment."
+  },
+  "embedding": {
+    "scope": "Each spectral embedding is fitted once on the full 2,760-sample dataset.",
+    "cross_validated": false,
+    "coordinates": [
+      "psi_1",
+      "psi_2",
+      "psi_3"
+    ]
+  },
+  "regression": {
+    "scope": "Only downstream state-level regression is cross-validated.",
+    "splitter": "GroupKFold(n_splits=8) grouped by unique (λ, shift)",
+    "predictor_scaling": "StandardScaler fitted inside each training fold only",
+    "models": {
+      "ridge_alpha": 1.0,
+      "knn_neighbors": 5
+    },
+    "predictions": "Raw out-of-fold predictions; no clipping or simplex normalization for primary metrics."
+  },
+  "scope": "all",
+  "feature_sets": {
+    "global": [
+      "global"
+    ],
+    "orientation": [
+      "orientation"
+    ],
+    "Rg": [
+      "Rg"
+    ],
+    "gofr": [
+      "gofr"
+    ],
+    "crystallinity_coarse_histogram_features": [
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__orientation": [
+      "global",
+      "orientation"
+    ],
+    "global__Rg": [
+      "global",
+      "Rg"
+    ],
+    "global__gofr": [
+      "global",
+      "gofr"
+    ],
+    "global__crystallinity_coarse_histogram_features": [
+      "global",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "orientation__Rg": [
+      "orientation",
+      "Rg"
+    ],
+    "orientation__gofr": [
+      "orientation",
+      "gofr"
+    ],
+    "orientation__crystallinity_coarse_histogram_features": [
+      "orientation",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "Rg__gofr": [
+      "Rg",
+      "gofr"
+    ],
+    "Rg__crystallinity_coarse_histogram_features": [
+      "Rg",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "gofr__crystallinity_coarse_histogram_features": [
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__orientation__Rg": [
+      "global",
+      "orientation",
+      "Rg"
+    ],
+    "global__orientation__gofr": [
+      "global",
+      "orientation",
+      "gofr"
+    ],
+    "global__orientation__crystallinity_coarse_histogram_features": [
+      "global",
+      "orientation",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__Rg__gofr": [
+      "global",
+      "Rg",
+      "gofr"
+    ],
+    "global__Rg__crystallinity_coarse_histogram_features": [
+      "global",
+      "Rg",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__gofr__crystallinity_coarse_histogram_features": [
+      "global",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "orientation__Rg__gofr": [
+      "orientation",
+      "Rg",
+      "gofr"
+    ],
+    "orientation__Rg__crystallinity_coarse_histogram_features": [
+      "orientation",
+      "Rg",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "orientation__gofr__crystallinity_coarse_histogram_features": [
+      "orientation",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "Rg__gofr__crystallinity_coarse_histogram_features": [
+      "Rg",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__orientation__Rg__gofr": [
+      "global",
+      "orientation",
+      "Rg",
+      "gofr"
+    ],
+    "global__orientation__Rg__crystallinity_coarse_histogram_features": [
+      "global",
+      "orientation",
+      "Rg",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__orientation__gofr__crystallinity_coarse_histogram_features": [
+      "global",
+      "orientation",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "global__Rg__gofr__crystallinity_coarse_histogram_features": [
+      "global",
+      "Rg",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "orientation__Rg__gofr__crystallinity_coarse_histogram_features": [
+      "orientation",
+      "Rg",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ],
+    "full_reference": [
+      "global",
+      "orientation",
+      "Rg",
+      "gofr",
+      "crystallinity_coarse_histogram_features"
+    ]
+  },
+  "excluded_fragmented_sets": {
+    "crystallinity_coarse_histogram_features": {
+      "ablation_feature_set": "crystallinity_coarse_histogram_features",
+      "n_components": 2,
+      "fraction_in_largest": 0.7992753623188406,
+      "reason": "Graph is fragmented; its leading spectral coordinates are not a single coherent coordinate system."
+    },
+    "global__crystallinity_coarse_histogram_features": {
+      "ablation_feature_set": "global__crystallinity_coarse_histogram_features",
+      "n_components": 2,
+      "fraction_in_largest": 0.7992753623188406,
+      "reason": "Graph is fragmented; its leading spectral coordinates are not a single coherent coordinate system."
+    }
+  },
+  "circularity": {
+    "connectivity_target_circular": false,
+    "definition": "No tested feature set contains topology category fractions or structure_type labels directly.",
+    "provenance_overlap_sets": [
+      "global",
+      "Rg",
+      "global__orientation",
+      "global__Rg",
+      "global__gofr",
+      "global__crystallinity_coarse_histogram_features",
+      "orientation__Rg",
+      "Rg__gofr",
+      "Rg__crystallinity_coarse_histogram_features",
+      "global__orientation__Rg",
+      "global__orientation__gofr",
+      "global__orientation__crystallinity_coarse_histogram_features",
+      "global__Rg__gofr",
+      "global__Rg__crystallinity_coarse_histogram_features",
+      "global__gofr__crystallinity_coarse_histogram_features",
+      "orientation__Rg__gofr",
+      "orientation__Rg__crystallinity_coarse_histogram_features",
+      "Rg__gofr__crystallinity_coarse_histogram_features",
+      "global__orientation__Rg__gofr",
+      "global__orientation__Rg__crystallinity_coarse_histogram_features",
+      "global__orientation__gofr__crystallinity_coarse_histogram_features",
+      "global__Rg__gofr__crystallinity_coarse_histogram_features",
+      "orientation__Rg__gofr__crystallinity_coarse_histogram_features",
+      "full_reference"
+    ],
+    "contains_global_sets": [
+      "global",
+      "global__orientation",
+      "global__Rg",
+      "global__gofr",
+      "global__crystallinity_coarse_histogram_features",
+      "global__orientation__Rg",
+      "global__orientation__gofr",
+      "global__orientation__crystallinity_coarse_histogram_features",
+      "global__Rg__gofr",
+      "global__Rg__crystallinity_coarse_histogram_features",
+      "global__gofr__crystallinity_coarse_histogram_features",
+      "global__orientation__Rg__gofr",
+      "global__orientation__Rg__crystallinity_coarse_histogram_features",
+      "global__orientation__gofr__crystallinity_coarse_histogram_features",
+      "global__Rg__gofr__crystallinity_coarse_histogram_features",
+      "full_reference"
+    ],
+    "clean_sets": [
+      "orientation",
+      "Rg",
+      "gofr",
+      "orientation__Rg",
+      "orientation__gofr",
+      "orientation__crystallinity_coarse_histogram_features",
+      "Rg__gofr",
+      "Rg__crystallinity_coarse_histogram_features",
+      "gofr__crystallinity_coarse_histogram_features",
+      "orientation__Rg__gofr",
+      "orientation__Rg__crystallinity_coarse_histogram_features",
+      "orientation__gofr__crystallinity_coarse_histogram_features",
+      "Rg__gofr__crystallinity_coarse_histogram_features",
+      "orientation__Rg__gofr__crystallinity_coarse_histogram_features"
+    ]
+  },
+  "ranking": {
+    "overall": "composition_error_rank",
+    "clean": "clean_composition_error_rank (excludes global-containing sets)"
+  },
+  "best_feature_set_by_model": {
+    "knn": "global__orientation__gofr",
+    "ridge": "global__gofr"
+  },
+  "best_clean_feature_set_by_model": {
+    "knn": "orientation__gofr",
+    "ridge": "orientation__Rg__gofr"
+  }
+}

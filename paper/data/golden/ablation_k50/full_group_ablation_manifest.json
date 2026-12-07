@@ -1,0 +1,28 @@
+{
+  "scope": "full",
+  "n_source_rows": 2760,
+  "n_study_rows": 2760,
+  "development_row_limit": null,
+  "development_sampling": null,
+  "selected_k": 50,
+  "crystallinity_mode": "coarse-histograms",
+  "ablation_groups": [
+    "global",
+    "orientation",
+    "Rg",
+    "gofr",
+    "crystallinity_coarse_histogram_features"
+  ],
+  "n_feature_combinations": 31,
+  "n_full_feature_combinations": 31,
+  "directed_nonself_neighbor_count": 49,
+  "reference_feature_set": "global__orientation__Rg__gofr__crystallinity_coarse_histogram_features",
+  "best_reduced_feature_set": "gofr",
+  "physical_quality_rank": "Mean rank of mean_bonds_1_8 and mean_size Spearman scores; lower is better.",
+  "full_overlap_rank": "Independent rank of mean directed-neighborhood overlap with the full reference; lower is better.",
+  "rank_valid": "fraction_in_largest >= 0.99",
+  "target_normalizations": {
+    "mean_bonds_1_8": 3.556,
+    "mean_size": 10.213004055463044
+  }
+}

@@ -1,0 +1,91 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}r l c c r c c r l@{}}
+\toprule
+kNN rank & Feature set & kNN $R^2$ & kNN error & kNN clean rank & Ridge $R^2$ & Ridge error & Ridge clean rank & Status \\
+\midrule
+1 & G+O+g & 0.946 & 0.0751 & -- & 0.641 & 0.2415 & -- & evaluated \\
+2 & O+g & 0.945 & 0.0759 & 1 & 0.627 & 0.2500 & 5 & evaluated \\
+3 & G+O+g+C & 0.937 & 0.0786 & -- & 0.651 & 0.2385 & -- & evaluated \\
+4 & O+g+C & 0.941 & 0.0787 & 2 & 0.646 & 0.2406 & 2 & evaluated \\
+5 & G+O+R+g+C$^\ddagger$ & 0.923 & 0.0867 & -- & 0.650 & 0.2389 & -- & evaluated \\
+6 & O+R+g & 0.918 & 0.0881 & 3 & 0.652 & 0.2400 & 1 & evaluated \\
+7 & O+R+g+C & 0.920 & 0.0892 & 4 & 0.646 & 0.2421 & 3 & evaluated \\
+8 & G+O+R+g & 0.917 & 0.0892 & -- & 0.654 & 0.2378 & -- & evaluated \\
+9 & G+O+R & 0.913 & 0.0945 & -- & 0.646 & 0.2449 & -- & evaluated \\
+10 & G+O+R+C & 0.905 & 0.0979 & -- & 0.632 & 0.2522 & -- & evaluated \\
+11 & O+R & 0.905 & 0.0994 & 5 & 0.630 & 0.2572 & 6 & evaluated \\
+12 & G+O & 0.898 & 0.0996 & -- & 0.578 & 0.3174 & -- & evaluated \\
+13 & O+R+C & 0.900 & 0.1001 & 6 & 0.605 & 0.2699 & 8 & evaluated \\
+14 & G+O+C & 0.885 & 0.1017 & -- & 0.487 & 0.3526 & -- & evaluated \\
+15 & O+C & 0.871 & 0.1202 & 7 & 0.532 & 0.3005 & 11 & evaluated \\
+16 & G & 0.781 & 0.1388 & -- & 0.581 & 0.2528 & -- & evaluated \\
+17 & R+g+C & 0.805 & 0.1451 & 8 & 0.555 & 0.2687 & 7 & evaluated \\
+18 & G+g & 0.775 & 0.1494 & -- & 0.625 & 0.2328 & -- & evaluated \\
+19 & G+R+g+C & 0.776 & 0.1510 & -- & 0.566 & 0.2628 & -- & evaluated \\
+20 & R+g & 0.752 & 0.1561 & 9 & 0.529 & 0.2849 & 10 & evaluated \\
+21 & G+g+C & 0.742 & 0.1585 & -- & 0.571 & 0.2674 & -- & evaluated \\
+22 & g & 0.766 & 0.1589 & 10 & 0.608 & 0.2470 & 4 & evaluated \\
+23 & g+C & 0.743 & 0.1600 & 11 & 0.554 & 0.2741 & 9 & evaluated \\
+24 & G+R+g & 0.727 & 0.1644 & -- & 0.549 & 0.2748 & -- & evaluated \\
+25 & G+R+C & 0.675 & 0.1718 & -- & 0.488 & 0.3118 & -- & evaluated \\
+26 & O & 0.746 & 0.1771 & 12 & 0.430 & 0.3578 & 12 & evaluated \\
+27 & R+C & 0.494 & 0.2534 & 13 & 0.275 & 0.3809 & 14 & evaluated \\
+28 & G+R & 0.475 & 0.2568 & -- & 0.300 & 0.3619 & -- & evaluated \\
+29 & R & 0.441 & 0.2724 & 14 & 0.291 & 0.3740 & 13 & evaluated \\
+\midrule
+-- & C & -- & -- & -- & -- & -- & -- & fragmented \\
+-- & G+C & -- & -- & -- & -- & -- & -- & fragmented \\
+\bottomrule
+\end{tabular}
+\caption{Topology recovery at $k=50$ for the full 31-combination feature-group ablation. kNN and Ridge predictions use 5-NN and Ridge regression with GroupKFold (8 folds) over 255 $(\lambda,\mathrm{shift})$ states. Composition error is the mean out-of-fold $L_1$ distance between predicted and observed five-class topology composition; lower is better. Macro $R^2$ is averaged over the five classes. The kNN rank includes all scored sets; the clean rank excludes sets containing global descriptors. $C$ and $G+C$ have fragmented graphs and are not scored. $^\ddagger$Full 104-variable reference. Feature sets are combinations of $G$ (global), $O$ (orientation), $R$ ($R_g$), $g$ ($g(r)$), and $C$ (crystallinity coarse histograms).}
+\label{tab:full-ablation-topology-k50}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}l r c c c c c r r c c@{}}
+\toprule
+Feature set & Inputs & Bond $\rho$ & Bond nMAE & Size $\rho$ & Size nMAE & Full overlap & Physical rank & Clean physical rank & Circular & Rank valid \\
+\midrule
+G+O+g & 55 & 0.992 & 0.0208 & 0.979 & 0.0413 & 0.517 & 3.5 & -- & Y & Y \\
+O+g & 49 & 0.990 & 0.0236 & 0.972 & 0.0474 & 0.507 & 8.5 & 2 & N & Y \\
+G+O+g+C & 75 & 0.991 & 0.0195 & 0.971 & 0.0483 & 0.596 & 8.5 & -- & Y & Y \\
+O+g+C & 69 & 0.990 & 0.0214 & 0.963 & 0.0537 & 0.588 & 15 & 5 & N & Y \\
+G+O+R+g+C$^\ddagger$ & 104 & 0.991 & 0.0210 & 0.971 & 0.0495 & 1.000 & -- & -- & Y & Y \\
+O+R+g & 78 & 0.990 & 0.0226 & 0.966 & 0.0515 & 0.816 & 12.5 & 3 & N & Y \\
+O+R+g+C & 98 & 0.990 & 0.0228 & 0.966 & 0.0528 & 0.967 & 12.5 & 3 & N & Y \\
+G+O+R+g & 84 & 0.991 & 0.0209 & 0.972 & 0.0483 & 0.827 & 8.5 & -- & Y & Y \\
+G+O+R & 59 & 0.987 & 0.0267 & 0.956 & 0.0588 & 0.694 & 20 & -- & Y & Y \\
+G+O+R+C & 79 & 0.988 & 0.0273 & 0.957 & 0.0597 & 0.826 & 18.5 & -- & Y & Y \\
+O+R & 53 & 0.973 & 0.0379 & 0.931 & 0.0706 & 0.656 & 25 & 10 & N & Y \\
+G+O & 30 & 0.991 & 0.0232 & 0.974 & 0.0487 & 0.447 & 6.5 & -- & Y & Y \\
+O+R+C & 73 & 0.977 & 0.0370 & 0.937 & 0.0708 & 0.786 & 23 & 9 & N & Y \\
+G+O+C & 50 & 0.989 & 0.0227 & 0.960 & 0.0600 & 0.530 & 16.5 & -- & Y & Y \\
+O+C & 44 & 0.949 & 0.0404 & 0.898 & 0.0923 & 0.475 & 27 & 13 & N & Y \\
+G & 6 & 0.995 & 0.0133 & 0.995 & 0.0214 & 0.333 & 1 & -- & Y & Y \\
+R+g+C & 74 & 0.986 & 0.0281 & 0.969 & 0.0515 & 0.691 & 16.5 & 8 & N & Y \\
+G+g & 31 & 0.993 & 0.0177 & 0.985 & 0.0319 & 0.433 & 2 & -- & Y & Y \\
+G+R+g+C & 80 & 0.988 & 0.0250 & 0.974 & 0.0476 & 0.709 & 12 & -- & Y & Y \\
+R+g & 54 & 0.986 & 0.0278 & 0.971 & 0.0490 & 0.587 & 15.5 & 6 & N & Y \\
+G+g+C & 51 & 0.990 & 0.0200 & 0.975 & 0.0445 & 0.492 & 7.5 & -- & Y & Y \\
+g & 25 & 0.992 & 0.0208 & 0.980 & 0.0371 & 0.423 & 3.5 & 1 & N & Y \\
+g+C & 45 & 0.989 & 0.0231 & 0.963 & 0.0522 & 0.480 & 15.5 & 6 & N & Y \\
+G+R+g & 60 & 0.988 & 0.0245 & 0.976 & 0.0451 & 0.604 & 10 & -- & Y & Y \\
+G+R+C & 55 & 0.983 & 0.0398 & 0.961 & 0.0586 & 0.505 & 20 & -- & Y & Y \\
+O & 24 & 0.785 & 0.0935 & 0.847 & 0.1293 & 0.353 & 28 & 14 & N & Y \\
+R+C & 49 & 0.967 & 0.0594 & 0.933 & 0.0726 & 0.448 & 25 & 10 & N & Y \\
+G+R & 35 & 0.979 & 0.0401 & 0.964 & 0.0555 & 0.386 & 19 & -- & Y & Y \\
+R & 29 & 0.957 & 0.0633 & 0.933 & 0.0701 & 0.328 & 25 & 10 & N & Y \\
+\midrule
+C & 20 & 0.882 & 0.1086 & 0.587 & 0.1970 & 0.205 & -- & -- & N & N \\
+G+C & 26 & 0.987 & 0.0229 & 0.973 & 0.0504 & 0.402 & -- & -- & Y & N \\
+\bottomrule
+\end{tabular}
+\caption{Physical consistency at $k=50$ for the full 31-combination feature-group ablation. $\rho$ is the Spearman correlation between the measured descriptor and its kNN-neighbour prediction; nMAE is the normalized mean absolute error. Full overlap is the mean directed-neighbourhood overlap with the full reference graph. Physical rank is the mean rank of the bond and size $\rho$ scores among valid strict subsets; clean physical rank excludes global-containing sets. Global descriptors contain the target metrics, so their physical scores are circular (Circ.). The full reference is not ranked. Rank valid marks graphs whose largest connected component contains at least 99\% of the samples. Feature sets use the abbreviations defined in Table~\ref{tab:full-ablation-topology-k50}.}
+\label{tab:full-ablation-physical-k50}
+\end{table*}

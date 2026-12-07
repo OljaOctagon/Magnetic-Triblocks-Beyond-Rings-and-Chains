@@ -1,0 +1,59 @@
+seed: 42
+k_main: 50
+n_components: 10
+lambda_limits: [0.0, 30.0]
+
+inputs:
+  crystallinity_pickle: paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle
+  topology_pickle: paper/data/inputs/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle
+  panel_a_svg: assets/panel_a_spectral_workflow_v5.svg
+
+ablation:
+  crystallinity_mode: coarse-histograms
+  scope: full
+
+recovery:
+  scope: all
+  output_name: connectivity_recovery_all
+
+k_sweep:
+  k_values: [5, 10, 20, 28, 32, 36, 50, 55, 60, 70, 100, 150, 200]
+  eigenvalue_k_values: [5, 10, 20, 32, 50, 200]
+  bootstrap_resamples: 2000
+  n_splits: 8
+  representations_7:
+    - name: orientation__gofr
+      label: O+g
+      groups: [orientation, gofr]
+      circular_context: false
+    - name: orientation__Rg
+      label: O+R
+      groups: [orientation, Rg]
+      circular_context: false
+    - name: gofr
+      label: g(r)
+      groups: [gofr]
+      circular_context: false
+    - name: orientation__gofr__crystallinity_coarse_histogram_features
+      label: O+g+C
+      groups: [orientation, gofr, crystallinity_coarse_histogram_features]
+      circular_context: false
+    - name: orientation__Rg__gofr__crystallinity_coarse_histogram_features
+      label: O+R+g+C
+      groups: [orientation, Rg, gofr, crystallinity_coarse_histogram_features]
+      circular_context: false
+    - name: global__orientation__gofr__crystallinity_coarse_histogram_features
+      label: G+O+g+C
+      groups: [global, orientation, gofr, crystallinity_coarse_histogram_features]
+      circular_context: true
+    - name: full_reference
+      label: full reference
+      groups: [global, orientation, Rg, gofr, crystallinity_coarse_histogram_features]
+      circular_context: true
+
+outputs:
+  analysis_dir: paper/data/analysis
+  sweep_dir: paper/data/sweeps
+  figures_dir: paper/figures
+  diagnostics_dir: paper/figures/diagnostics
+  tables_dir: paper/tables
