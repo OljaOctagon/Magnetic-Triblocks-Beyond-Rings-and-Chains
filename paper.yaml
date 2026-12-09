@@ -3,10 +3,37 @@ k_main: 50
 n_components: 10
 lambda_limits: [0.0, 30.0]
 
+state_diagram:
+  lambda_max: 20
+  orientation_cmap: cmr.swamp
+  crystallinity_cmap: cmr.cosmic
+  crystallinity_vmin: 0.0
+  crystallinity_vmax: 0.4
+  width: 1650
+  height: 480
+  output_name: state_diagram_triptych
+  include_q4: true
+
 inputs:
   crystallinity_pickle: paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle
   topology_pickle: paper/data/inputs/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle
+  orientation_pickle: paper/data/inputs/MAG2P_order_parameters-2026-1-21-10:27:28.pickle
+  q4_pickle: paper/data/inputs/MAG2P_order_parameters-2026-6-17-10:55:21.pickle
   panel_a_svg: assets/panel_a_spectral_workflow_v5.svg
+
+l1:
+  raw_data_root: /media/karner/vsc3_backup_big/vsc4-backup/mag2patch_renormalized/mag2patch_renormalized
+  run_glob: "mag2p_shift_*"
+  workers: 1
+  max_files: null
+  validate_only: false
+  mode: last
+  export_vmd: false
+  max_frames: null
+  outputs:
+    general_pickle: paper/data/l1/MAG2P_order_parameters_with_crystallinity.pickle
+    per_cluster_pickle: paper/data/l1/MAG2P_order_parameters_per_cluster.pickle
+    vmd_dir: paper/data/l1/vmd
 
 ablation:
   crystallinity_mode: coarse-histograms

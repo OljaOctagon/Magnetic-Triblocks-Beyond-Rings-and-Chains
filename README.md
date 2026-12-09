@@ -3,7 +3,7 @@
 Reproducible analysis/plotting workflow for the rigid magnetic triblock paper (spectral embedding + topology/connectivity analysis).
 
 ## Scope
-- Starts at **Level 2** (existing feature pickles). L1 raw-trajectory extraction is intentionally deferred.
+- L2-L4 (analysis/plots) run from frozen pickles in `paper/data/inputs/`. L1 raw-trajectory extraction is available (slow, needs mounted raw data; raw data never copied).
 - Recomputes L2/L3 analysis from scratch (ablation, connectivity recovery, 7-rep k-sweep) and plots the 7 paper artifacts.
 
 ## Inputs (frozen, not regenerated here)
@@ -33,12 +33,13 @@ python3 reproduce.py all --config paper.yaml --profile paper
 
 ## Paper artifacts
 1. `paper/figures/connectivity_state_diagram.*` (from topology state)
-2. `paper/figures/main_spectral_embedding_k50.*` (from spectral embedding, k=50)
-3. `paper/figures/eigenvalue_diagnosis_7reps.*`
-4. `paper/figures/neighborhood_stability_7reps_k50.*`
-5. `paper/figures/topology_recovery_7reps_k50_bar.*` + `paper/tables/*k50*.{csv,tex}`
-6. `paper/figures/spectral_heatmap_7reps_k50.*`
-7. `paper/figures/rg_only_spectral_*.*`
+2. `paper/figures/state_diagram_triptych.*` (4-panel state diagram as in `state_diagram.ipynb`: connectivity + dominant orientation θ + q6/q4 crystallinity; uses notebook source pickles; λ<=20)
+3. `paper/figures/main_spectral_embedding_k50.*` (from spectral embedding, k=50)
+4. `paper/figures/eigenvalue_diagnosis_7reps.*`
+5. `paper/figures/neighborhood_stability_7reps_k50.*`
+6. `paper/figures/topology_recovery_7reps_k50_bar.*` + `paper/tables/*k50*.{csv,tex}`
+7. `paper/figures/spectral_heatmap_7reps_k50.*`
+8. `paper/figures/rg_only_spectral_*.*`
 
 Parameters (k=50, seed=42, reps, k-grid, paths) are centralized in `paper.yaml`.
 
