@@ -22,7 +22,7 @@ import ML_diffusion_map_testing as analysis
 import make_main_figure as reference
 
 
-DEFAULT_DATA_PATH = Path("results/MAG2P_order_parameters_with_crystallinity.pickle")
+DEFAULT_DATA_PATH = Path("paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle")
 DEFAULT_OUTPUT = Path("figures/rg_only_spectral")
 FEATURE_SET = "Rg"
 FEATURE_GROUPS = ["Rg"]

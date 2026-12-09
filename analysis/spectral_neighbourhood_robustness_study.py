@@ -88,20 +88,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--ablation-root",
         type=Path,
-        default=Path(
-            "results/MAG2P_order_parameters_with_crystallinity_20260803-174008-847690_k32_cryst-coarse-histograms/ablation"
-        ),
+        default=Path("paper/data/analysis/ablation_k50/ablation"),
         help="Completed full-ablation root used as benchmark provenance.",
     )
     parser.add_argument(
         "--data-path",
         type=Path,
-        default=Path("results/MAG2P_order_parameters_with_crystallinity.pickle"),
+        default=Path("paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle"),
     )
     parser.add_argument(
         "--topology-path",
         type=Path,
-        default=Path("results/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle"),
+        default=Path("paper/data/inputs/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle"),
     )
     parser.add_argument(
         "--output-name",

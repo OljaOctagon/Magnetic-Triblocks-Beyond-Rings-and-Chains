@@ -17,7 +17,7 @@ import pandas as pd
 
 
 DEFAULT_TOPOLOGY_DATA_PATH = Path(
-    "results/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle"
+    "paper/data/inputs/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle"
 )
 TOPOLOGY_CATEGORIES = (
     "chain",

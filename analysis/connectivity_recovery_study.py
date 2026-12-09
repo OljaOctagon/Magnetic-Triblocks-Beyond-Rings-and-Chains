@@ -37,6 +37,7 @@ TARGET_LAMBDA_MAX = 20.0
 N_SPLITS = 8
 RIDGE_ALPHA = 1.0
 KNN_NEIGHBORS = 5
+EXPECTED_REPLICAS_PER_STATE = 8
 RID_PATTERN = re.compile(r"_rid_(?P<rid>[^_]+)$")
 
 CANDIDATE_FEATURE_SETS = {
@@ -104,21 +105,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--ablation-root",
         type=Path,
-        default=Path(
-            "results/MAG2P_order_parameters_with_crystallinity_20260803-174008-847690_k32_cryst-coarse-histograms/ablation"
-        ),
+        default=Path("paper/data/analysis/ablation_k50/ablation"),
         help="Completed full-ablation directory.",
     )
     parser.add_argument(
         "--data-path",
         type=Path,
-        default=Path("results/MAG2P_order_parameters_with_crystallinity.pickle"),
+        default=Path("paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle"),
         help="Descriptor pickle used by the completed ablation.",
     )
     parser.add_argument(
         "--topology-path",
         type=Path,
-        default=Path("results/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle"),
+        default=Path("paper/data/inputs/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle"),
         help="Exact topology source used by state_diagram.ipynb.",
     )
     parser.add_argument(
@@ -131,6 +130,12 @@ def parse_args() -> argparse.Namespace:
         choices=("candidates", "pairs", "all"),
         default="candidates",
         help="Feature-set scope: original candidates, all ten pairs, or all 31 combinations.",
+    )
+    parser.add_argument(
+        "--expected-replicas",
+        type=int,
+        default=EXPECTED_REPLICAS_PER_STATE,
+        help="Expected number of aligned replicas per (lambda,shift) state (default: 8).",
     )
     return parser.parse_args()
 
@@ -230,7 +235,7 @@ def topology_composition(topology: pd.DataFrame) -> pd.DataFrame:
 
 
 def validate_state_replicas(
-    descriptors: pd.DataFrame, target: pd.DataFrame
+    descriptors: pd.DataFrame, target: pd.DataFrame, expected_replicas: int = EXPECTED_REPLICAS_PER_STATE
 ) -> pd.DataFrame:
     selected = descriptors.loc[descriptors["lambda"] <= TARGET_LAMBDA_MAX].copy()
     counts = selected.groupby(["lambda", "shift"], sort=True).agg(
@@ -241,11 +246,11 @@ def validate_state_replicas(
     counts = counts.reindex(target_index)
     if counts.isna().any().any():
         raise ValueError("Some topology target states have no aligned descriptor replicas.")
-    if not (counts["contributing_replicas"] == 8).all() or not (
-        counts["unique_replicas"] == 8
+    if not (counts["contributing_replicas"] == expected_replicas).all() or not (
+        counts["unique_replicas"] == expected_replicas
     ).all():
         raise ValueError(
-            "Every topology target state must have exactly eight aligned replicas; got "
+            f"Every topology target state must have exactly {expected_replicas} aligned replicas; got "
             f"contributing counts {counts['contributing_replicas'].value_counts().to_dict()} and "
             f"unique replica counts {counts['unique_replicas'].value_counts().to_dict()}."
         )
@@ -528,7 +533,7 @@ def main() -> None:
         args.data_path, args.topology_path
     )
     target = topology_composition(topology)
-    replica_counts = validate_state_replicas(descriptors, target)
+    replica_counts = validate_state_replicas(descriptors, target, expected_replicas=args.expected_replicas)
     lambda_values = np.sort(target["lambda"].unique())
     shift_values = np.sort(target["shift"].unique())
     target = target.sort_values(["lambda", "shift"]).reset_index(drop=True)
@@ -691,8 +696,8 @@ def main() -> None:
         "alignment": {
             "method": "canonical run-directory file_id, followed by λ, shift, and replica validation",
             "matched_runs": len(alignment),
-            "contributing_replicas_per_target_state": 8,
-            "all_target_states_have_eight_replicas": True,
+            "contributing_replicas_per_target_state": int(args.expected_replicas),
+            "all_target_states_have_expected_replicas": True,
             "state_level_predictor_averaging": "Replica-level coordinates are averaged only after exact run alignment.",
         },
         "embedding": {

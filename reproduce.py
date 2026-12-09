@@ -68,12 +68,16 @@ def analyze_ablation(cfg):
 
 
 def analyze_recovery(cfg):
-    run([PYTHON, 'analysis/connectivity_recovery_study.py',
+    cmd = [PYTHON, 'analysis/connectivity_recovery_study.py',
          '--ablation-root', str(ROOT / cfg['outputs']['analysis_dir'] / 'ablation_k50' / 'ablation'),
          '--data-path', cfg['inputs']['crystallinity_pickle'],
          '--topology-path', cfg['inputs']['topology_pickle'],
          '--scope', cfg['recovery']['scope'],
-         '--output-name', cfg['recovery']['output_name']])
+         '--output-name', cfg['recovery']['output_name']]
+    expected = cfg.get('recovery',{}).get('expected_replicas')
+    if expected is not None:
+        cmd += ['--expected-replicas', str(expected)]
+    run(cmd)
 
 
 def sweep_k(cfg):

@@ -130,7 +130,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--data-path",
         type=Path,
-        default=Path("results/MAG2P_order_parameters_with_crystallinity.pickle"),
+        default=Path("paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle"),
         help="Input order-parameter pickle file.",
     )
     parser.add_argument(
