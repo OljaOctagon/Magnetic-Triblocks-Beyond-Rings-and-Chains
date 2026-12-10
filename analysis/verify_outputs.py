@@ -37,13 +37,17 @@ def main():
     ok=True
     # required outputs
     req=[
-        ROOT/'paper/figures/main_spectral_embedding_k50.pdf',
+        ROOT/'paper/figures/Figure3-combined-state-diagram.pdf',
+        ROOT/'paper/figures/Figure4-spectral-embedding.pdf',
         ROOT/'paper/figures/connectivity_state_diagram.pdf',
-        ROOT/'paper/figures/eigenvalue_diagnosis_7reps.pdf',
-        ROOT/'paper/figures/neighborhood_stability_7reps_k50.pdf',
-        ROOT/'paper/figures/topology_recovery_7reps_k50_bar.pdf',
-        ROOT/'paper/figures/spectral_heatmap_7reps_k50.pdf',
-        ROOT/'paper/figures/rg_only_spectral_scatters.pdf',
+        ROOT/'paper/figures/SI-eigenvalue_diagnosis.pdf',
+        ROOT/'paper/figures/SI-neighborhood_stability_k50.pdf',
+        ROOT/'paper/figures/topology_recovery_k50_bar.pdf',
+        ROOT/'paper/figures/SI-spectral_heatmap_k50.pdf',
+        ROOT/'paper/figures/SI-rg_only_spectral_scatters.pdf',
+        ROOT/'paper/figures/SI-rg_only_spectral_heatmaps.pdf',
+        ROOT/'paper/figures/SI-topology_prediction_error_k50.pdf',
+        ROOT/'paper/figures/SI-topology_prediction_maps_k50.pdf',
         ROOT/'paper/tables/topology_recovery_table_k50.csv',
         ROOT/'paper/tables/physical_consistency_table_k50.csv',
     ]

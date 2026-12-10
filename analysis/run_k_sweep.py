@@ -9,7 +9,7 @@ import pandas as pd
 import spectral_neighbourhood_robustness_study as S
 from ML_diffusion_map_testing import build_ablation_graph, feature_columns_for_groups, load_and_validate_data, SEED, standardized_feature_matrices
 from connectivity_recovery_study import (topology_composition, load_and_align_sources, run_models, state_coordinates,
-    validate_state_replicas, grouped_splits)
+    validate_state_replicas, state_splits)
 from sklearn.preprocessing import StandardScaler
 from sklearn.manifold import SpectralEmbedding
 from scipy.sparse.csgraph import connected_components
@@ -69,7 +69,7 @@ def main():
     descriptors2, _, topo, _ = load_and_align_sources(data_path, topo_path)
     target = topology_composition(topo).sort_values(['lambda','shift']).reset_index(drop=True)
     validate_state_replicas(descriptors2, target)
-    splits = grouped_splits(target)
+    splits = state_splits(target)
 
     feature_matrices, feature_columns = standardized_feature_matrices(descriptors, feature_groups, S.FEATURE_SETS)
 
@@ -130,18 +130,17 @@ def main():
     # paired comparisons
     pair_rows=[]
     if not pred_df.empty:
-        cat_cols=[c for c in ['chain','liquid','complex_network','ring','strongly_clustered'] if f'pred_{c}' in pred_df.columns]
         for rep in reps:
             name=rep['name']; label=rep['label']
             for model in ['knn','ridge']:
                 base = pred_df[(pred_df.feature_set==name)&(pred_df.k_graph==50)&(pred_df.model==model)].copy()
                 if base.empty: continue
-                base['comp_error']=np.mean([np.abs(base[f'pred_{c}']-base[f'true_{c}']) for c in cat_cols], axis=0)
+                base['comp_error']=base['composition_error']
                 for k in ks:
                     if int(k)==50: continue
                     cur = pred_df[(pred_df.feature_set==name)&(pred_df.k_graph==int(k))&(pred_df.model==model)].copy()
                     if cur.empty: continue
-                    cur['comp_error']=np.mean([np.abs(cur[f'pred_{c}']-cur[f'true_{c}']) for c in cat_cols], axis=0)
+                    cur['comp_error']=cur['composition_error']
                     merged=base[['lambda','shift','comp_error']].merge(cur[['lambda','shift','comp_error']], on=['lambda','shift'], suffixes=('_50','_k'))
                     if merged.empty: continue
                     delta = merged['comp_error_k'] - merged['comp_error_50']

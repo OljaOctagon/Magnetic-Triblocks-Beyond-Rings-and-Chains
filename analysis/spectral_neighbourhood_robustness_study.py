@@ -44,7 +44,7 @@ from connectivity_recovery_study import (
     N_SPLITS,
     RIDGE_ALPHA,
     TARGET_LAMBDA_MAX,
-    grouped_splits,
+    state_splits,
     load_and_align_sources,
     run_models,
     state_coordinates,
@@ -612,7 +612,7 @@ def main() -> None:
     )
     target = topology_composition(topology).sort_values(["lambda", "shift"]).reset_index(drop=True)
     replica_counts = validate_state_replicas(descriptors, target)
-    splits = grouped_splits(target)
+    splits = state_splits(target)
     matrices = {
         feature_set: StandardScaler().fit_transform(
             descriptors[feature_columns_for_groups(feature_groups, groups)].to_numpy(dtype=float)
@@ -737,7 +737,7 @@ def main() -> None:
             "tree_excluded": True,
             "exact_alignment": "canonical file_id plus λ, shift, and replica validation",
             "replicas_per_state": 8,
-            "folds": f"GroupKFold(n_splits={N_SPLITS}) over unique (λ, shift) states",
+            "folds": f"KFold(n_splits={N_SPLITS}, shuffle=True, random_state={SEED}) over unique (λ, shift) states",
             "decoder_knn_neighbors": KNN_NEIGHBORS,
             "ridge_alpha": RIDGE_ALPHA,
         },

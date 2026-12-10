@@ -17,7 +17,7 @@ import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.manifold import SpectralEmbedding
 from sklearn.metrics import r2_score
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import KFold
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -278,12 +278,15 @@ def state_coordinates(
     return merged.drop(columns="_merge").sort_values(["lambda", "shift"]).reset_index(drop=True)
 
 
-def grouped_splits(state_table: pd.DataFrame) -> list[tuple[np.ndarray, np.ndarray]]:
-    groups = state_table["lambda"].astype(str) + "|" + state_table["shift"].astype(str)
-    if groups.nunique() < N_SPLITS:
-        raise ValueError(f"Need at least {N_SPLITS} unique states for GroupKFold.")
-    splitter = GroupKFold(n_splits=N_SPLITS)
-    return list(splitter.split(state_table, groups=groups))
+def state_splits(state_table: pd.DataFrame) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Split unique state points into reproducible, shuffled cross-validation folds."""
+    states = state_table[["lambda", "shift"]]
+    if states.isna().any().any() or states.duplicated().any():
+        raise ValueError("Each state table row must identify a unique, non-missing (lambda, shift) state.")
+    if len(states) < N_SPLITS:
+        raise ValueError(f"Need at least {N_SPLITS} unique states for state-level cross-validation.")
+    splitter = KFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
+    return list(splitter.split(state_table))
 
 
 def prediction_metrics(
@@ -346,13 +349,15 @@ def run_models(
     for model_name, factory in model_factories.items():
         predictions = np.full_like(y_values, np.nan)
         fold_ids = np.full(len(state_table), -1, dtype=int)
+        prediction_counts = np.zeros(len(state_table), dtype=int)
         for fold, (train_index, test_index) in enumerate(splits):
             model = factory()
             model.fit(x_values[train_index], y_values[train_index])
             predictions[test_index] = model.predict(x_values[test_index])
             fold_ids[test_index] = fold
-        if np.isnan(predictions).any() or (fold_ids < 0).any():
-            raise RuntimeError(f"Missing out-of-fold predictions for {feature_set}/{model_name}.")
+            np.add.at(prediction_counts, test_index, 1)
+        if np.isnan(predictions).any() or not np.all(prediction_counts == 1):
+            raise RuntimeError(f"Expected exactly one out-of-fold prediction per state for {feature_set}/{model_name}.")
         metrics, per_category, composition_error = prediction_metrics(
             y_values, predictions, ranges
         )
@@ -537,7 +542,8 @@ def main() -> None:
     lambda_values = np.sort(target["lambda"].unique())
     shift_values = np.sort(target["shift"].unique())
     target = target.sort_values(["lambda", "shift"]).reset_index(drop=True)
-    splits = grouped_splits(target)
+    splits = state_splits(target)
+    logging.info("Using %d-fold cross-validation over %d state points (shuffled, seed=%d).", N_SPLITS, len(target), SEED)
     observed = target[list(TOPOLOGY_CATEGORIES)].to_numpy(dtype=float)
     plot_composition_maps(
         target,
@@ -585,7 +591,7 @@ def main() -> None:
         state_table = target.merge(
             coordinates, on=["lambda", "shift"], how="inner", validate="one_to_one"
         ).sort_values(["lambda", "shift"]).reset_index(drop=True)
-        if len(state_table) != len(target):
+        if not state_table[["lambda", "shift"]].equals(target[["lambda", "shift"]]):
             raise RuntimeError(f"State target mismatch for {feature_set}.")
         state_table.attrs["n_input_columns"] = len(columns)
         provenance_overlap = "Rg" in groups or "global" in groups
@@ -707,7 +713,7 @@ def main() -> None:
         },
         "regression": {
             "scope": "Only downstream state-level regression is cross-validated.",
-            "splitter": f"GroupKFold(n_splits={N_SPLITS}) grouped by unique (λ, shift)",
+            "splitter": f"KFold(n_splits={N_SPLITS}, shuffle=True, random_state={SEED}) over unique (λ, shift) state points; identical folds for all feature sets and models",
             "predictor_scaling": "StandardScaler fitted inside each training fold only",
             "models": {"ridge_alpha": RIDGE_ALPHA, "knn_neighbors": KNN_NEIGHBORS},
             "predictions": "Raw out-of-fold predictions; no clipping or simplex normalization for primary metrics.",

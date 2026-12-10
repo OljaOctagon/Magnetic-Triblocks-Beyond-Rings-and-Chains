@@ -11,7 +11,7 @@ state_diagram:
   crystallinity_vmax: 0.4
   width: 1650
   height: 480
-  output_name: state_diagram_triptych
+  output_name: Figure3-combined-state-diagram
   include_q4: true
 
 inputs:

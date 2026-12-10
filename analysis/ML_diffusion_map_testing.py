@@ -74,10 +74,10 @@ EMBEDDING_MARKER_SIZE = 4
 EMBEDDING_MARKER_OPACITY = 0.65
 MISSING_CELL_COLOR = "#bdbdbd"
 META_COLUMNS = SCHEMA_META_COLUMNS
-DROP_COLUMNS = [*GLOBAL_STD_FEATURES, *DIAGNOSTIC_FEATURES]
-GLOBAL_DESCRIPTOR_COLS = SCHEMA_GLOBAL_FEATURES
+DROP_COLUMNS = [*GLOBAL_STD_FEATURES, *DIAGNOSTIC_FEATURES, "mean_bonds_1_5"]
+GLOBAL_DESCRIPTOR_COLS = [column for column in SCHEMA_GLOBAL_FEATURES if column != "mean_bonds_1_5"]
 FEATURE_GROUP_SIZES = {
-    "global": 6,
+    "global": len(GLOBAL_DESCRIPTOR_COLS),
     "orientation": 24,
     "Rg": 29,
     "gofr": 25,
@@ -350,7 +350,7 @@ def load_and_validate_data(
     active_columns = [column for columns in active_groups.values() for column in columns]
     inactive_columns = [column for column in ALL_CRYSTALLINITY_FEATURES if column not in active_columns]
     base_model_columns = [
-        *SCHEMA_FEATURE_GROUPS["global"],
+        *GLOBAL_DESCRIPTOR_COLS,
         *SCHEMA_FEATURE_GROUPS["orientation"],
         *SCHEMA_FEATURE_GROUPS["Rg"],
         *SCHEMA_FEATURE_GROUPS["gofr"],
@@ -388,7 +388,7 @@ def load_and_validate_data(
     df = df.drop(columns=zero_only_non_schema)
 
     feature_groups = {
-        "global": list(SCHEMA_FEATURE_GROUPS["global"]),
+        "global": list(GLOBAL_DESCRIPTOR_COLS),
         "orientation": list(SCHEMA_FEATURE_GROUPS["orientation"]),
         "Rg": list(SCHEMA_FEATURE_GROUPS["Rg"]),
         "gofr": list(SCHEMA_FEATURE_GROUPS["gofr"]),

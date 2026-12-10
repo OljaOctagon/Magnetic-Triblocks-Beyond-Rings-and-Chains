@@ -33,13 +33,13 @@ python3 reproduce.py all --config paper.yaml --profile paper
 
 ## Paper artifacts
 1. `paper/figures/connectivity_state_diagram.*` (from topology state)
-2. `paper/figures/state_diagram_triptych.*` (4-panel state diagram as in `state_diagram.ipynb`: connectivity + dominant orientation θ + q6/q4 crystallinity; uses notebook source pickles; λ<=20)
-3. `paper/figures/main_spectral_embedding_k50.*` (from spectral embedding, k=50)
-4. `paper/figures/eigenvalue_diagnosis_7reps.*`
-5. `paper/figures/neighborhood_stability_7reps_k50.*`
-6. `paper/figures/topology_recovery_7reps_k50_bar.*` + `paper/tables/*k50*.{csv,tex}`
-7. `paper/figures/spectral_heatmap_7reps_k50.*`
-8. `paper/figures/rg_only_spectral_*.*`
+2. `paper/figures/Figure3-combined-state-diagram.*` (4-panel state diagram as in `state_diagram.ipynb`: connectivity + dominant orientation θ + q6/q4 crystallinity; uses notebook source pickles; λ<=20)
+3. `paper/figures/Figure4-spectral-embedding.*` (from spectral embedding, k=50)
+4. `paper/figures/SI-eigenvalue_diagnosis.*`
+5. `paper/figures/SI-neighborhood_stability_k50.*`
+6. `paper/figures/topology_recovery_k50_bar.*` + `paper/tables/*k50*.{csv,tex}`
+7. `paper/figures/SI-spectral_heatmap_k50.*`
+8. `paper/figures/SI-rg_only_spectral_*.*`
 
 Parameters (k=50, seed=42, reps, k-grid, paths) are centralized in `paper.yaml`.
 
