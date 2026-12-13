@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse, json
 from pathlib import Path
 import pandas as pd
-import numpy as np
 
 GROUP_ABBR = {'global':'G','orientation':'O','Rg':'R','gofr':'g(r)','crystallinity_coarse_histogram_features':'C'}
 ORDER = ['global','orientation','Rg','gofr','crystallinity_coarse_histogram_features']
@@ -38,13 +37,15 @@ def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--config', default='paper.yaml'); args=ap.parse_args()
     cfg=load_cfg(args.config); root=Path(__file__).resolve().parents[1]
     abl_root = root/cfg['outputs']['analysis_dir']/'ablation_k50'/'ablation'
-    rec_root = abl_root/'connectivity_recovery_all'/'data'
+    rec_root = abl_root/cfg['recovery']['output_name']/'data'
     out = root/cfg['outputs']['tables_dir']; out.mkdir(parents=True, exist_ok=True)
 
     abl = pd.read_csv(abl_root/'data'/'full_group_ablation_summary.csv')
     rec = pd.read_csv(rec_root/'connectivity_recovery_summary.csv')
     manifest = json.loads((abl_root/'data'/'full_group_ablation_manifest.json').read_text())
     rec_manifest = json.loads((rec_root/'connectivity_recovery_manifest.json').read_text())
+    # The recovery study labels the full ablation combination as full_reference.
+    rec['ablation_feature_set'] = rec['feature_set'].replace({'full_reference': manifest['reference_feature_set']})
     # feature groups mapping
     groups_map = {}
     for name, groups in rec_manifest.get('feature_sets',{}).items():
@@ -77,21 +78,28 @@ def main():
     phys[pcols].sort_values(sort_cols, ascending=[False]*len(sort_cols)).to_csv(out/'physical_consistency_table_k50.csv', index=False)
 
     # full combined
-    full=phys.merge(rec_knn_table.add_prefix('knn_'), left_on='feature_set', right_on='knn_feature_set', how='left')
-    full=full.merge(rec_ridge_table.add_prefix('ridge_'), left_on='feature_set', right_on='ridge_feature_set', how='left')
+    knn_combined=rec_knn_table.assign(ablation_feature_set=rec_knn_table['feature_set'].replace({'full_reference': manifest['reference_feature_set']}))
+    ridge_combined=rec_ridge_table.assign(ablation_feature_set=rec_ridge_table['feature_set'].replace({'full_reference': manifest['reference_feature_set']}))
+    full=phys.merge(knn_combined.add_prefix('knn_'), left_on='feature_set', right_on='knn_ablation_feature_set', how='left', validate='one_to_one')
+    full=full.merge(ridge_combined.add_prefix('ridge_'), left_on='feature_set', right_on='ridge_ablation_feature_set', how='left', validate='one_to_one')
+    full=full.drop(columns=['knn_ablation_feature_set', 'ridge_ablation_feature_set'])
     full.to_csv(out/'full_ablation_topology_physical_k50.csv', index=False)
 
     # TeX (simple)
-    lines=[r'\begin{table}[ht]', r'\centering', r'\small',
-           r'\caption{Full ablation at $k=50$ (coarse crystallinity histograms). Topology recovery uses 5-NN and ridge on $\psi_1$--$\psi_3$; physical consistency uses bond/mean-size neighborhood consistency.}',
+    lines=[r'\begin{table}[ht]', r'\centering', r'\scriptsize', r'\setlength{\tabcolsep}{3pt}',
+           r'\caption{Full ablation at $k=50$ (coarse crystallinity histograms). The 5-NN and ridge columns report topology composition error on $\psi_1$--$\psi_3$ with eight-fold state-level cross-validation. $\rho$ and nMAE denote Spearman correlation and normalized mean absolute error for bond and mean-size neighborhood consistency. G: global; O: orientation; R: radius of gyration; g(r): radial distribution; C: crystallinity. Dashes indicate fragmented representations excluded from topology recovery.}',
            r'\begin{tabular}{lrrrrrr}', r'\hline',
-           r'Combination & 5NN comp. err. & Ridge comp. err. & Bond Spearman & Bond nMAE & Size Spearman & Size nMAE \\', r'\hline']
+           r'Combination & 5-NN & Ridge & Bond $\rho$ & Bond nMAE & Size $\rho$ & Size nMAE \\', r'\hline']
     # merge for display
-    disp=phys.merge(rec_knn[['feature_set','mean_composition_error']].rename(columns={'mean_composition_error':'knn_err'}), on='feature_set', how='left')
-    disp=disp.merge(rec_ridge[['feature_set','mean_composition_error']].rename(columns={'mean_composition_error':'ridge_err'}), on='feature_set', how='left')
+    disp=phys.merge(rec_knn[['ablation_feature_set','mean_composition_error']].rename(columns={'mean_composition_error':'knn_err'}), left_on='feature_set', right_on='ablation_feature_set', how='left', validate='one_to_one')
+    disp=disp.merge(rec_ridge[['ablation_feature_set','mean_composition_error']].rename(columns={'mean_composition_error':'ridge_err'}), left_on='feature_set', right_on='ablation_feature_set', how='left', validate='one_to_one')
     disp=disp.sort_values('knn_err')
+    def format_value(value):
+        return '--' if pd.isna(value) else f'{value:.4f}'
+
     for _,r in disp.iterrows():
-        lines.append(f"{r['combination']} & {r.get('knn_err',np.nan):.4f} & {r.get('ridge_err',np.nan):.4f} & {r.get('mean_bonds_spearman',np.nan):.4f} & {r.get('mean_bonds_normalized_mae',np.nan):.4f} & {r.get('mean_size_spearman',np.nan):.4f} & {r.get('mean_size_normalized_mae',np.nan):.4f} \\")
+        values = [r['knn_err'], r['ridge_err'], r['mean_bonds_1_8_spearman'], r['mean_bonds_1_8_normalized_mae'], r['mean_size_spearman'], r['mean_size_normalized_mae']]
+        lines.append(' & '.join([r['combination'], *(format_value(value) for value in values)]) + r' \\')
     lines += [r'\hline', r'\end{tabular}', r'\end{table}']
     (out/'full_ablation_tables_k50.tex').write_text('\n'.join(lines)+'\n')
     print(out)
