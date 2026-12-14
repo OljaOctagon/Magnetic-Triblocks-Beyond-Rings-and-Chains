@@ -44,6 +44,27 @@ BEND = 0.35
 MISSING_TOPOLOGY_COLOR = "#ffffff"
 
 
+def replica_weighted_cluster_sizes(topology: pd.DataFrame) -> pd.Series:
+    """Give every replica equal weight after per-frame retained-category normalization."""
+    if "timestep" not in topology:
+        return topology["cluster_size"].astype(float)
+    if "file_id" not in topology or topology["timestep"].isna().any():
+        raise ValueError("Frame-level topology requires file_id and non-missing timesteps.")
+    runs = topology["file_id"].astype(str).str.rstrip("/").str.rsplit("/", n=1).str[-1]
+    frame_counts = topology.groupby(runs)["timestep"].transform("nunique")
+    retained = topology["cluster_size"].where(topology["structure_type"].isin(TOPOLOGY_CATEGORIES), 0).astype(float)
+    totals = retained.groupby([runs, topology["timestep"]]).transform("sum")
+    return topology["cluster_size"].astype(float).div(totals.replace(0, np.nan)).fillna(0) / frame_counts
+
+
+def replica_mean_cluster_sizes(topology: pd.DataFrame) -> pd.Series:
+    """Sum per-replica time-averaged cluster sizes for reporting totals."""
+    if "timestep" not in topology:
+        return topology["cluster_size"].astype(float)
+    runs = topology["file_id"].astype(str).str.rstrip("/").str.rsplit("/", n=1).str[-1]
+    return topology["cluster_size"].astype(float) / topology.groupby(runs)["timestep"].transform("nunique")
+
+
 @dataclass(frozen=True)
 class TopologyStateMap:
     """Per-state RGB mixture and notebook-derived topology metadata."""
@@ -97,12 +118,14 @@ def build_topology_state_map(
     selected = topology.loc[
         topology["lambda"].isin(lambda_values) & topology["shift"].isin(shift_values)
     ].copy()
+    selected["_weighted_size"] = replica_weighted_cluster_sizes(selected)
+    selected["_mean_size"] = replica_mean_cluster_sizes(selected)
     state_index = pd.MultiIndex.from_product(
         [lambda_values, shift_values], names=["lambda", "shift"]
     )
     presence = selected.groupby(["lambda", "shift"], sort=True).size().reindex(state_index)
     counts = (
-        selected.groupby(["lambda", "shift", "structure_type"], sort=True)["cluster_size"]
+        selected.groupby(["lambda", "shift", "structure_type"], sort=True)["_weighted_size"]
         .sum()
         .unstack("structure_type", fill_value=0)
         .reindex(state_index, fill_value=0)
@@ -113,6 +136,7 @@ def build_topology_state_map(
     # Deliberately retain the notebook's five-category denominator and tree exclusion.
     counts = counts.loc[:, list(TOPOLOGY_CATEGORIES)]
     totals = counts.sum(axis=1)
+    reported_totals = selected.loc[selected["structure_type"].isin(TOPOLOGY_CATEGORIES)].groupby(["lambda", "shift"])["_mean_size"].sum().reindex(state_index, fill_value=0)
     fractions = counts.div(totals, axis=0).fillna(0.0).to_numpy(dtype=float)
     top_indices = np.argsort(-fractions, axis=1)[:, :2]
     top_values = np.take_along_axis(fractions, top_indices, axis=1)
@@ -131,7 +155,7 @@ def build_topology_state_map(
     primary_fraction_grid = primary_fraction.reshape(shape)
     secondary_fraction_grid = secondary_fraction.reshape(shape)
     mass_grid = mass.reshape(shape)
-    total_grid = totals.to_numpy(dtype=float).reshape(shape)
+    total_grid = reported_totals.to_numpy(dtype=float).reshape(shape)
     present_grid = presence.notna().to_numpy().reshape(shape)
     base_colors = {name: _hex_to_rgb(color) for name, color in TOPOLOGY_COLORS.items()}
     for row in range(shape[0]):

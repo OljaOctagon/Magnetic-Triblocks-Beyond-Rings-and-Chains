@@ -14,6 +14,10 @@ from datetime import datetime
 from itertools import combinations
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
+
 import cmasher as cmr
 import matplotlib.pyplot as plt
 import numpy as np
@@ -74,6 +78,9 @@ EMBEDDING_MARKER_SIZE = 4
 EMBEDDING_MARKER_OPACITY = 0.65
 MISSING_CELL_COLOR = "#bdbdbd"
 META_COLUMNS = SCHEMA_META_COLUMNS
+def metadata_columns(frame: pd.DataFrame) -> list[str]:
+    return [*META_COLUMNS, *(["timestep"] if "timestep" in frame.columns else [])]
+
 DROP_COLUMNS = [*GLOBAL_STD_FEATURES, *DIAGNOSTIC_FEATURES, "mean_bonds_1_5"]
 GLOBAL_DESCRIPTOR_COLS = [column for column in SCHEMA_GLOBAL_FEATURES if column != "mean_bonds_1_5"]
 FEATURE_GROUP_SIZES = {
@@ -383,7 +390,7 @@ def load_and_validate_data(
         df = raw_df.fillna(0)
     df = df.infer_objects(copy=False)
     # Retain zero-only schema features so all named groups remain stable across limited runs.
-    schema_columns = set([*META_COLUMNS, *base_model_columns, *active_columns])
+    schema_columns = set([*metadata_columns(df), *base_model_columns, *active_columns])
     zero_only_non_schema = [column for column in df.columns if column not in schema_columns and not (df[column] != 0).any()]
     df = df.drop(columns=zero_only_non_schema)
 
@@ -660,18 +667,13 @@ def rank_ablation_summary(summary: pd.DataFrame) -> pd.DataFrame:
 
 
 def state_stat_table(metadata: pd.DataFrame, values: np.ndarray) -> pd.DataFrame:
-    return (
-        pd.DataFrame(
-            {
-                "lambda": metadata["lambda"].to_numpy(),
-                "shift": metadata["shift"].to_numpy(),
-                "value": values,
-            }
-        )
-        .groupby(["lambda", "shift"], sort=True)["value"]
-        .agg(mean="mean", std="std", count="count")
-        .reset_index()
-    )
+    data = metadata.reset_index(drop=True).copy()
+    data["value"] = values
+    counts = data.groupby(["lambda", "shift"], sort=True).size().rename("count")
+    if "timestep" in data and "file_id" in data:
+        data = data.groupby(["lambda", "shift", "file_id"], sort=True, as_index=False)["value"].mean()
+    stats = data.groupby(["lambda", "shift"], sort=True)["value"].agg(mean="mean", std="std")
+    return stats.join(counts).reset_index()
 
 
 def embedding_coordinate_table(
@@ -686,7 +688,7 @@ def embedding_coordinate_table(
     if embedding.shape[1] < 3:
         raise ValueError("Embedding must contain at least three non-trivial coordinates.")
 
-    coordinates = metadata[META_COLUMNS].reset_index(drop=True).copy()
+    coordinates = metadata[metadata_columns(metadata)].reset_index(drop=True).copy()
     coordinates["k"] = selected_k
     coordinates["feature_set"] = feature_set
     for index in range(embedding.shape[1]):
@@ -1265,7 +1267,7 @@ def run_full_group_ablation(
             f"--k must be smaller than the {scope} ablation row count "
             f"({len(study_df)}); got {selected_k}."
         )
-    metadata = study_df[META_COLUMNS].reset_index(drop=True).copy()
+    metadata = study_df[metadata_columns(study_df)].reset_index(drop=True).copy()
     study_state_counts = metadata.groupby(["lambda", "shift"], sort=True).size()
     state_lambdas = np.sort(
         metadata.loc[
@@ -2583,7 +2585,7 @@ def main() -> None:
         logging.info("Results saved to: %s", results_dir.resolve())
         return
 
-    sample_metadata = df[META_COLUMNS].reset_index(drop=True).copy()
+    sample_metadata = df[metadata_columns(df)].reset_index(drop=True).copy()
     state_lambdas = np.sort(
         sample_metadata.loc[
             sample_metadata["lambda"].between(STATE_LAMBDA_MIN, STATE_LAMBDA_MAX),

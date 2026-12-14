@@ -73,7 +73,7 @@ def compute_coordinates(
         matrices, [selected_k], selected_k
     )
     coordinates = analysis.embedding_coordinate_table(
-        df[analysis.META_COLUMNS].reset_index(drop=True),
+        df[analysis.metadata_columns(df)].reset_index(drop=True),
         embeddings[(FEATURE_SET, selected_k)],
         FEATURE_SET,
         selected_k,

@@ -31,6 +31,43 @@ python3 reproduce.py clean --config paper.yaml
 python3 reproduce.py all --config paper.yaml --profile paper
 ```
 
+## Extract multiple final frames
+
+Set `l1.n_last_frames` in `paper.yaml` (default `1`) or override it with
+`--n-last-frames N`. Both extractors select up to N final complete timesteps
+common to `traj.gz` and `mu.gz`; runs with fewer matched frames use those
+available. Each configuration frame has its own `file_id`/`timestep` key.
+Frames are separate embedding samples, while state-level coordinates,
+connectivity and triptych statistics give each replica equal weight. q4/q6
+means and histograms are saved per frame; the means are not embedding features.
+The ordered fractions use the existing q4 and q6 thresholds of 0.35.
+
+```bash
+python3 reproduce.py extract-l1 --config paper.yaml --n-last-frames 3 --max-files 1
+```
+
+Omit `--max-files 1` for the full extraction. Outputs go to `paper/data/l1/`;
+the frozen files under `paper/data/inputs/` remain available. Use
+`python3 reproduce.py all-from-l1 --config paper.yaml --n-last-frames 3` to
+run L1 and the downstream analysis with the extracted inputs. Like `all`,
+recovery requires a fresh output directory (see the clean step above).
+
+To compare the most recent new frame per run to the frozen inputs without
+altering them:
+
+```bash
+python3 analysis/compare_legacy_extraction.py \
+  --new-descriptors paper/data/l1/MAG2P_order_parameters_with_crystallinity.pickle \
+  --new-topology paper/data/l1/MAG2P_order_parameters_per_cluster.pickle \
+  --legacy-descriptors paper/data/inputs/MAG2P_order_parameters_with_crystallinity.pickle \
+  --legacy-topology "paper/data/inputs/MAG2P_order_parameters_per_cluster-2026-1-13-18:15:54.pickle" \
+  --output-dir paper/data/l1/legacy_comparison
+```
+
+The comparison reports per-feature differences and state-level topology and
+q/orientation summaries. Legacy pickles without timestep information cannot
+establish that their frames match the newly selected frames.
+
 ## Paper artifacts
 1. `paper/figures/connectivity_state_diagram.*` (from topology state)
 2. `paper/figures/Figure3-combined-state-diagram.*` (4-panel state diagram as in `state_diagram.ipynb`: connectivity + dominant orientation θ + q6/q4 crystallinity; uses notebook source pickles; λ<=20)

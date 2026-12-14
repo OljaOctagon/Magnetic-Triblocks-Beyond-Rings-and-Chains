@@ -8,6 +8,10 @@ import json
 import logging
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
+
 import cmasher as cmr
 import matplotlib.pyplot as plt
 import numpy as np
@@ -668,7 +672,7 @@ def main() -> None:
     plot_correlation_heatmaps(correlations, plots_dir)
 
     final_k_graph = 32
-    final_metadata = descriptors[META_COLUMNS].reset_index(drop=True)
+    final_metadata = descriptors[[*META_COLUMNS, *(["timestep"] if "timestep" in descriptors else [])]].reset_index(drop=True)
     final_state_coordinates = []
     lilac = matplotlib_cmap_to_plotly(cmr.lilac)
     pride = matplotlib_cmap_to_plotly(cmr.pride)

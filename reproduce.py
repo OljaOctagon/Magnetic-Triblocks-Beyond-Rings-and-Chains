@@ -64,6 +64,8 @@ def extract_l1_general(cfg, args):
     out = l1.get('outputs', {}).get('general_pickle', 'paper/data/l1/MAG2P_order_parameters_with_crystallinity.pickle')
     cmd = [PYTHON, 'analysis/extract_general_features.py', '--config', args.config, '--data-root', _l1_root(args, cfg), '--output', out,
            '--workers', str(getattr(args, 'workers', None) or l1.get('workers', 1))]
+    if getattr(args, 'n_last_frames', None) is not None:
+        cmd += ['--n-last-frames', str(args.n_last_frames)]
     if getattr(args, 'max_files', None) is not None:
         cmd += ['--max-files', str(args.max_files)]
     elif getattr(args, 'validate_only', False):
@@ -81,6 +83,8 @@ def extract_l1_clusters(cfg, args):
            '--workers', str(getattr(args, 'workers', None) or l1.get('workers', 1)),
            '--mode', str(getattr(args, 'mode', None) or l1.get('mode', 'last')),
            '--vmd-dir', str(getattr(args, 'vmd_dir', None) or vmd_dir)]
+    if getattr(args, 'n_last_frames', None) is not None:
+        cmd += ['--n-last-frames', str(args.n_last_frames)]
     mf = getattr(args, 'max_frames', None) if getattr(args, 'max_frames', None) is not None else l1.get('max_frames')
     if mf is not None:
         cmd += ['--max-frames', str(mf)]
@@ -109,6 +113,9 @@ def promote_l1_to_inputs(cfg):
         (ROOT / l1.get('outputs', {}).get('general_pickle', 'paper/data/l1/MAG2P_order_parameters_with_crystallinity.pickle'), ROOT / cfg['inputs']['crystallinity_pickle']),
         (ROOT / l1.get('outputs', {}).get('per_cluster_pickle', 'paper/data/l1/MAG2P_order_parameters_per_cluster.pickle'), ROOT / cfg['inputs']['topology_pickle']),
     ]
+    existing = [dst for _, dst in mapping if dst.exists()]
+    if existing:
+        raise FileExistsError('Refusing to overwrite existing input pickles; use all-from-l1 without --promote-l1 to preserve them: ' + ', '.join(map(str, existing)))
     for src, dst in mapping:
         if not src.exists():
             raise FileNotFoundError(f'L1 output missing, cannot promote: {src}')
@@ -197,7 +204,18 @@ def cmd_all_from_l1(cfg, args):
     extract_l1(cfg, args)
     if getattr(args, 'promote_l1', False):
         promote_l1_to_inputs(cfg)
-        cmd_all(cfg, args.profile)
+        import copy
+        promoted_cfg = copy.deepcopy(cfg)
+        promoted_cfg['inputs']['orientation_pickle'] = promoted_cfg['inputs']['crystallinity_pickle']
+        promoted_cfg['inputs']['q4_pickle'] = promoted_cfg['inputs']['crystallinity_pickle']
+        # Config-driven child scripts must receive the promoted input overlay too.
+        analyze_topology_cfg(promoted_cfg)
+        analyze_ablation_cfg(promoted_cfg)
+        analyze_recovery_cfg(promoted_cfg)
+        sweep_k_cfg(promoted_cfg)
+        build_tables(promoted_cfg)
+        plot_cfg(promoted_cfg, args.profile)
+        sanitize(promoted_cfg)
     else:
         # run L2+ against L1 outputs directly by using a temp config overlay? simplest: promote to a temp inputs path not supported;
         # so we run with explicit paths by setting config in-memory.
@@ -206,6 +224,8 @@ def cmd_all_from_l1(cfg, args):
         l1 = cfg2.get('l1', {}) or {}
         cfg2['inputs']['crystallinity_pickle'] = l1.get('outputs', {}).get('general_pickle', cfg2['inputs']['crystallinity_pickle'])
         cfg2['inputs']['topology_pickle'] = l1.get('outputs', {}).get('per_cluster_pickle', cfg2['inputs']['topology_pickle'])
+        cfg2['inputs']['orientation_pickle'] = cfg2['inputs']['crystallinity_pickle']
+        cfg2['inputs']['q4_pickle'] = cfg2['inputs']['crystallinity_pickle']
         # write temp config
         tmp = ROOT / 'paper' / 'data' / 'l1' / '_paper_l1.yaml'
         tmp.parent.mkdir(parents=True, exist_ok=True)
@@ -312,6 +332,7 @@ def main():
     p.add_argument('--promote-l1', action='store_true', help='Copy L1 outputs into paper/data/inputs/ before L2+')
     p.add_argument('--mode', default=None)
     p.add_argument('--max-frames', type=int, default=None)
+    p.add_argument('--n-last-frames', type=int, default=None)
     p.add_argument('--export-vmd', action='store_true')
     p.add_argument('--include-frame-column', action='store_true')
     p.add_argument('--vmd-dir', default=None)

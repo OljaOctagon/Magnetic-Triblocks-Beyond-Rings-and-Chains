@@ -10,6 +10,10 @@ import re
 from itertools import combinations
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
@@ -30,7 +34,7 @@ from ML_diffusion_map_testing import (
     feature_columns_for_groups,
     load_and_validate_data,
 )
-from topology_state_map import TOPOLOGY_CATEGORIES, TOPOLOGY_COLORS
+from topology_state_map import TOPOLOGY_CATEGORIES, TOPOLOGY_COLORS, replica_mean_cluster_sizes, replica_weighted_cluster_sizes
 
 
 TARGET_LAMBDA_MAX = 20.0
@@ -175,20 +179,26 @@ def load_and_align_sources(
     topology["canonical_file_id"] = canonical_file_id(topology["file_id"])
     descriptors["replica"] = replica_id(descriptors["canonical_file_id"])
     topology["replica"] = replica_id(topology["canonical_file_id"])
+    has_frames = "timestep" in descriptors.columns
+    if has_frames != ("timestep" in topology.columns):
+        raise ValueError("Descriptor and topology sources must both include timestep, or both omit it.")
+    keys = ["canonical_file_id"] + (["timestep"] if has_frames else [])
+    if has_frames and (descriptors["timestep"].isna().any() or topology["timestep"].isna().any()):
+        raise ValueError("Frame timesteps must not be missing.")
 
     descriptor_metadata = descriptors[
-        ["canonical_file_id", "lambda", "shift", "replica"]
+        [*keys, "lambda", "shift", "replica"]
     ].copy()
     topology_metadata = topology[
-        ["canonical_file_id", "lambda", "shift", "replica"]
+        [*keys, "lambda", "shift", "replica"]
     ].drop_duplicates()
-    if descriptor_metadata["canonical_file_id"].duplicated().any():
-        raise ValueError("Descriptor canonical file_id values are not unique.")
-    if topology_metadata["canonical_file_id"].duplicated().any():
-        raise ValueError("Topology canonical file_id metadata are not unique.")
+    if descriptor_metadata.duplicated(keys).any():
+        raise ValueError("Descriptor run and timestep keys are not unique.")
+    if topology_metadata.duplicated(keys).any():
+        raise ValueError("Topology run and timestep metadata are not unique.")
     aligned = descriptor_metadata.merge(
         topology_metadata,
-        on="canonical_file_id",
+        on=keys,
         how="outer",
         suffixes=("_descriptor", "_topology"),
         indicator=True,
@@ -218,8 +228,10 @@ def load_and_align_sources(
 def topology_composition(topology: pd.DataFrame) -> pd.DataFrame:
     """Reproduce state_diagram.ipynb's retained-category composition exactly."""
     selected = topology.loc[topology["lambda"] <= TARGET_LAMBDA_MAX].copy()
+    selected["_weighted_size"] = replica_weighted_cluster_sizes(selected)
+    selected["_mean_size"] = replica_mean_cluster_sizes(selected)
     counts = (
-        selected.groupby(["lambda", "shift", "structure_type"], sort=True)["cluster_size"]
+        selected.groupby(["lambda", "shift", "structure_type"], sort=True)["_weighted_size"]
         .sum()
         .unstack("structure_type", fill_value=0)
     )
@@ -230,7 +242,8 @@ def topology_composition(topology: pd.DataFrame) -> pd.DataFrame:
     total_cluster_size = counts.sum(axis=1)
     fractions = counts.div(total_cluster_size, axis=0).fillna(0.0)
     output = fractions.reset_index()
-    output["total_cluster_size"] = total_cluster_size.to_numpy(dtype=float)
+    reported_totals = selected.loc[selected["structure_type"].isin(TOPOLOGY_CATEGORIES)].groupby(["lambda", "shift"])["_mean_size"].sum().reindex(counts.index, fill_value=0)
+    output["total_cluster_size"] = reported_totals.to_numpy(dtype=float)
     return output
 
 
@@ -239,7 +252,7 @@ def validate_state_replicas(
 ) -> pd.DataFrame:
     selected = descriptors.loc[descriptors["lambda"] <= TARGET_LAMBDA_MAX].copy()
     counts = selected.groupby(["lambda", "shift"], sort=True).agg(
-        contributing_replicas=("canonical_file_id", "size"),
+        contributing_replicas=("canonical_file_id", "nunique"),
         unique_replicas=("replica", "nunique"),
     )
     target_index = pd.MultiIndex.from_frame(target[["lambda", "shift"]])
@@ -266,6 +279,9 @@ def state_coordinates(
     # Exact run alignment happens before this replica-level state average.
     averaged = (
         coordinates.loc[coordinates["lambda"] <= TARGET_LAMBDA_MAX]
+        .groupby(["lambda", "shift", "canonical_file_id"], sort=True)[coordinate_columns]
+        .mean()
+        .reset_index()
         .groupby(["lambda", "shift"], sort=True)[coordinate_columns]
         .mean()
         .reset_index()
@@ -581,7 +597,7 @@ def main() -> None:
         columns = feature_columns_for_groups(feature_groups, groups)
         matrix = StandardScaler().fit_transform(descriptors[columns].to_numpy(dtype=float))
         _, graph = build_ablation_graph(matrix, int(ablation_manifest["selected_k"]))
-        # Embeddings are fitted once on all 2,760 samples; CV applies only downstream.
+        # Embeddings are fitted once on all configuration frames; CV applies only downstream.
         embedding = SpectralEmbedding(
             n_components=3,
             affinity="precomputed",
@@ -693,21 +709,21 @@ def main() -> None:
         "descriptor_data_path": str(args.data_path.expanduser().resolve()),
         "topology_data_path": str(args.topology_path.expanduser().resolve()),
         "topology_target": {
-            "form": "state-level cluster-size-weighted composition",
+            "form": "state-level cluster-size-weighted composition; frame fractions averaged within replicas and replicas weighted equally when timesteps are present",
             "categories": list(TOPOLOGY_CATEGORIES),
             "excluded_category": "tree",
             "lambda_max": TARGET_LAMBDA_MAX,
             "n_target_states": len(target),
         },
         "alignment": {
-            "method": "canonical run-directory file_id, followed by λ, shift, and replica validation",
+            "method": "canonical run-directory file_id and timestep when available, followed by λ, shift, and replica validation",
             "matched_runs": len(alignment),
             "contributing_replicas_per_target_state": int(args.expected_replicas),
             "all_target_states_have_expected_replicas": True,
-            "state_level_predictor_averaging": "Replica-level coordinates are averaged only after exact run alignment.",
+            "state_level_predictor_averaging": "After exact alignment, coordinates are averaged over frames within each replica, then equally across replicas.",
         },
         "embedding": {
-            "scope": "Each spectral embedding is fitted once on the full 2,760-sample dataset.",
+            "scope": f"Each spectral embedding is fitted once on the full {len(descriptors)}-configuration dataset.",
             "cross_validated": False,
             "coordinates": ["psi_1", "psi_2", "psi_3"],
         },

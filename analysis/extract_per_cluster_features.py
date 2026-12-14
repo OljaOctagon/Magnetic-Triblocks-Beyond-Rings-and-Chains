@@ -20,6 +20,7 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 from scipy.spatial.distance import squareform
+from trajectory_frames import last_common_frames
 
 try:
     import numba
@@ -88,6 +89,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--mode", choices=["last", "all", "subsample"], default=None)
     p.add_argument("--max-frames", type=int, default=None)
+    p.add_argument("--n-last-frames", type=int, default=None)
     p.add_argument("--frame-step", type=int, default=10)
     p.add_argument("--export-vmd", action="store_true")
     p.add_argument("--vmd-dir", type=Path, default=None, help="Where to write VMD outputs (never raw data dir).")
@@ -124,6 +126,11 @@ def resolve(args: argparse.Namespace) -> argparse.Namespace:
         args.output = (REPO_ROOT / args.output).resolve()
     args.workers = args.workers if args.workers is not None else int(l1.get("workers", 1))
     args.mode = args.mode or l1.get("mode", "last")
+    args.n_last_frames = args.n_last_frames if args.n_last_frames is not None else int(l1.get("n_last_frames", 1))
+    if args.n_last_frames < 1:
+        raise ValueError("--n-last-frames must be positive")
+    if args.n_last_frames > 1 and args.mode != "last":
+        raise ValueError("--n-last-frames requires --mode last; all/subsample use their separate frame selection.")
     if args.max_frames is None and l1.get("max_frames") is not None:
         args.max_frames = int(l1["max_frames"])
     if not args.export_vmd and bool(l1.get("export_vmd", False)):
@@ -433,7 +440,33 @@ def analyze_one_frame(xyz, *, idir: str, frame_index: int, export_vmd: bool = Fa
     return df_frame, vmd_labels
 
 
-def process_run(run: RunInfo, *, mode: str, export_vmd: bool, max_frames: int | None, frame_step: int, vmd_dir: Path, include_frame_column: bool) -> pd.DataFrame | None:
+def process_run(run: RunInfo, *, mode: str, export_vmd: bool, max_frames: int | None, frame_step: int, vmd_dir: Path, include_frame_column: bool, n_last_frames: int = 1) -> pd.DataFrame | None:
+    if mode == "last":
+        pairs = last_common_frames(run.path / "traj.gz", run.path / "mu.gz", n_last_frames)
+        idir = run.path.name + "/"
+        results, vmd_label_frames = [], []
+        for traj_frame, _ in pairs:
+            fields = {name: index for index, name in enumerate(traj_frame.fields)}
+            if not {"type", "xs", "ys", "zs"}.issubset(fields):
+                raise ValueError("Trajectory frame is missing type or scaled coordinates.")
+            xyz = np.asarray([[float(row[fields["xs"]]) * LX_BOX, float(row[fields["ys"]]) * LY_BOX,
+                               float(row[fields["zs"]]) * LZ_BOX]
+                              for row in traj_frame.rows if int(row[fields["type"]]) == 1], dtype=float)
+            if xyz.shape != (NPARTICLES, 3):
+                raise ValueError(f"Expected {NPARTICLES} centers at timestep {traj_frame.timestep}.")
+            df_frame, labels = analyze_one_frame(xyz, idir=idir, frame_index=traj_frame.timestep, export_vmd=export_vmd)
+            df_frame = df_frame.rename(columns={"frame": "timestep"})
+            results.append(df_frame)
+            if export_vmd:
+                vmd_label_frames.append(labels)
+        if export_vmd:
+            run_vmd = vmd_dir / run.path.name
+            run_vmd.mkdir(parents=True, exist_ok=True)
+            np.savetxt(run_vmd / "cluster_type_user.dat", np.stack(vmd_label_frames, axis=0), fmt="%.0f")
+            with (run_vmd / "cluster_type_legend.txt").open("w") as f:
+                for key, value in TYPE_TO_CODE.items():
+                    f.write(f"{int(value)}\t{key}\n")
+        return pd.concat(results, ignore_index=True)
     frames = read_lammpstrj(run.path / "traj.gz")
     frames_mu = read_moments(run.path / "mu.gz")
     if not (frames.size > 0 and frames_mu.size > 0):
@@ -476,7 +509,7 @@ def worker(payload: dict) -> pd.DataFrame | None:
     run = RunInfo(**{**payload["run"], "path": Path(payload["run"]["path"])})
     try:
         return process_run(run, mode=payload["mode"], export_vmd=payload["export_vmd"], max_frames=payload["max_frames"],
-                           frame_step=payload["frame_step"], vmd_dir=Path(payload["vmd_dir"]), include_frame_column=payload["include_frame_column"])
+                           frame_step=payload["frame_step"], vmd_dir=Path(payload["vmd_dir"]), include_frame_column=payload["include_frame_column"], n_last_frames=payload["n_last_frames"])
     except (EOFError, OSError, ValueError, RuntimeError, zlib.error) as error:
         logging.warning("Skipping %s: %s", run.path, error)
         return None
@@ -499,7 +532,7 @@ def main() -> None:
     payloads = [{
         "run": {"path": str(r.path), "shift": r.shift, "lambda_value": r.lambda_value, "phi2d": r.phi2d, "rid": r.rid},
         "mode": args.mode, "export_vmd": args.export_vmd, "max_frames": args.max_frames, "frame_step": args.frame_step,
-        "vmd_dir": str(args.vmd_dir), "include_frame_column": args.include_frame_column,
+        "vmd_dir": str(args.vmd_dir), "include_frame_column": args.include_frame_column, "n_last_frames": args.n_last_frames,
     } for r in selected]
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -518,6 +551,8 @@ def main() -> None:
     manifest = {
         "data_root": str(args.data_root), "input_glob": args.input_glob, "mode": args.mode,
         "export_vmd": args.export_vmd, "max_frames": args.max_frames, "frame_step": args.frame_step,
+        "n_last_frames": args.n_last_frames, "frame_selection": "last available complete trajectory and moment frames matched by timestep" if args.mode == "last" else args.mode,
+        "selected_timesteps": {str(key): sorted(group["timestep"].astype(int).unique().tolist()) for key, group in df.groupby("file_id")} if "timestep" in df else {},
         "workers": args.workers, "n_runs": len(selected), "n_rows": int(len(df)),
         "n_files": int(df["file_id"].nunique()) if "file_id" in df.columns else None,
         "columns": df.columns.tolist(),

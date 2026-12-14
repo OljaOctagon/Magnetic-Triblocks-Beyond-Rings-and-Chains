@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import logging
 import multiprocessing as mp
@@ -15,7 +14,6 @@ import zlib
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator
 
 import freud
 import matplotlib.pyplot as plt
@@ -23,6 +21,7 @@ import numpy as np
 import pandas as pd
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
+from trajectory_frames import DumpFrame, last_common_frames
 
 from feature_schema import (
     CRYSTALLINITY_COARSE_HISTOGRAM_FEATURES,
@@ -77,14 +76,6 @@ class RunInfo:
     rid: int
 
 
-@dataclass
-class DumpFrame:
-    timestep: int
-    fields: list[str]
-    rows: list[list[str]]
-    bounds: np.ndarray
-
-
 def load_cfg(path: Path) -> dict:
     try:
         import yaml
@@ -122,6 +113,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input-glob", default=None, help="Directory glob relative to --data-root.")
     parser.add_argument("--output", type=Path, default=None, help="Repository-local output pickle path.")
     parser.add_argument("--workers", type=int, default=None, help="Worker count; defaults to 1.")
+    parser.add_argument("--n-last-frames", type=int, default=None, help="Number of final matched frames per run.")
     parser.add_argument("--validate-only", action="store_true", help="Process exactly the three validation configurations.")
     parser.add_argument("--max-files", type=int, help="Process only the first valid sorted directories.")
     parser.add_argument("--full-run", action="store_true", help="Explicitly permit processing every valid directory.")
@@ -149,6 +141,9 @@ def resolve(args: argparse.Namespace) -> argparse.Namespace:
     if not args.output.is_absolute():
         args.output = (REPO_ROOT / args.output).resolve()
     args.workers = args.workers if args.workers is not None else int(l1.get("workers", 1))
+    args.n_last_frames = args.n_last_frames if args.n_last_frames is not None else int(l1.get("n_last_frames", 1))
+    if args.n_last_frames < 1:
+        raise ValueError("--n-last-frames must be positive")
     if args.workers <= 0:
         raise ValueError("--workers must be positive")
     return args
@@ -228,65 +223,8 @@ def select_runs(args: argparse.Namespace, runs: list[RunInfo], failed_parsing: l
     return [run for run in runs if has_required_files(run)]
 
 
-def iter_dump_frames(path: Path) -> Iterator[DumpFrame]:
-    try:
-        with gzip.open(path, "rt") as handle:
-            while True:
-                marker = handle.readline()
-                if not marker:
-                    return
-                if marker.strip() != "ITEM: TIMESTEP":
-                    raise ValueError(f"expected 'ITEM: TIMESTEP', found {marker.strip()!r}")
-                timestep_line = handle.readline()
-                if not timestep_line:
-                    return
-                timestep = int(timestep_line.strip())
-                if handle.readline().strip() != "ITEM: NUMBER OF ATOMS":
-                    raise ValueError("missing 'ITEM: NUMBER OF ATOMS' marker")
-                atom_count = int(handle.readline().strip())
-                box_marker = handle.readline()
-                if not box_marker.startswith("ITEM: BOX BOUNDS"):
-                    raise ValueError("missing 'ITEM: BOX BOUNDS' marker")
-                bounds_rows = [handle.readline().split() for _ in range(3)]
-                if any(len(row) < 2 for row in bounds_rows):
-                    return
-                bounds = np.array([[float(row[0]), float(row[1])] for row in bounds_rows])
-                atom_marker = handle.readline().split()
-                if len(atom_marker) < 3 or atom_marker[:2] != ["ITEM:", "ATOMS"]:
-                    raise ValueError("missing 'ITEM: ATOMS' marker")
-                fields = atom_marker[2:]
-                rows = []
-                for _ in range(atom_count):
-                    line = handle.readline()
-                    if not line:
-                        return
-                    values = line.split()
-                    if len(values) != len(fields):
-                        raise ValueError("atom row does not match declared dump fields")
-                    rows.append(values)
-                yield DumpFrame(timestep=timestep, fields=fields, rows=rows, bounds=bounds)
-    except (EOFError, OSError, ValueError, gzip.BadGzipFile, zlib.error) as error:
-        logging.warning("Stopped reading %s after malformed or corrupted data: %s", path, error)
-
-
 def latest_common_frames(traj_path: Path, mu_path: Path) -> tuple[DumpFrame, DumpFrame]:
-    traj_iter = iter_dump_frames(traj_path)
-    mu_iter = iter_dump_frames(mu_path)
-    traj_frame = next(traj_iter, None)
-    mu_frame = next(mu_iter, None)
-    latest: tuple[DumpFrame, DumpFrame] | None = None
-    while traj_frame is not None and mu_frame is not None:
-        if traj_frame.timestep == mu_frame.timestep:
-            latest = (traj_frame, mu_frame)
-            traj_frame = next(traj_iter, None)
-            mu_frame = next(mu_iter, None)
-        elif traj_frame.timestep < mu_frame.timestep:
-            traj_frame = next(traj_iter, None)
-        else:
-            mu_frame = next(mu_iter, None)
-    if latest is None:
-        raise ValueError(f"No common complete timestep between {traj_path} and {mu_path}")
-    return latest
+    return last_common_frames(traj_path, mu_path, 1)[0]
 
 
 def rows_as_dicts(frame: DumpFrame, required_fields: set[str], label: str) -> list[dict[str, str]]:
@@ -481,8 +419,8 @@ def q_features(box: freud.box.Box, positions: np.ndarray, q_nlist: freud.localit
     return values, {"coordination": coordination, **histograms}
 
 
-def calculate_features(run: RunInfo, include_validation_data: bool = False) -> tuple[dict[str, object], dict[str, object] | None]:
-    traj_frame, mu_frame = latest_common_frames(run.path / "traj.gz", run.path / "mu.gz")
+def calculate_features(run: RunInfo, include_validation_data: bool = False, frame_pair: tuple[DumpFrame, DumpFrame] | None = None) -> tuple[dict[str, object], dict[str, object] | None]:
+    traj_frame, mu_frame = frame_pair or latest_common_frames(run.path / "traj.gz", run.path / "mu.gz")
     molecule_ids, positions, moments = align_positions_and_moments(traj_frame, mu_frame)
     box = make_box()
     query = freud.locality.AABBQuery(box, positions)
@@ -518,6 +456,7 @@ def calculate_features(run: RunInfo, include_validation_data: bool = False) -> t
     if missing:
         raise RuntimeError(f"Feature calculation omitted schema columns: {missing}")
     result = {column: result[column] for column in OUTPUT_COLUMNS}
+    result["timestep"] = traj_frame.timestep
     if not include_validation_data:
         return result, None
     validation = {
@@ -531,9 +470,11 @@ def calculate_features(run: RunInfo, include_validation_data: bool = False) -> t
     return result, validation
 
 
-def worker(run: RunInfo) -> dict[str, object] | None:
+def worker(payload: tuple[RunInfo, int]) -> list[dict[str, object]] | None:
+    run, n_last_frames = payload
     try:
-        return calculate_features(run)[0]
+        pairs = last_common_frames(run.path / "traj.gz", run.path / "mu.gz", n_last_frames)
+        return [calculate_features(run, frame_pair=pair)[0] for pair in pairs]
     except (EOFError, OSError, ValueError, RuntimeError, zlib.error) as error:
         logging.warning("Skipping %s: %s", run.path, error)
         return None
@@ -552,13 +493,17 @@ def validate_feature_frame(frame: pd.DataFrame) -> None:
             raise ValueError("q histogram fractions do not have the expected eligible-particle normalization.")
 
 
-def write_metadata(output_path: Path, selected_runs: list[RunInfo], worker_count: int, args: argparse.Namespace) -> None:
+def write_metadata(output_path: Path, selected_runs: list[RunInfo], worker_count: int, args: argparse.Namespace, frame: pd.DataFrame | None = None) -> None:
     metadata = {
         "freud_version": freud.__version__,
         "box": {"Lx": BOX_LENGTH_XY, "Ly": BOX_LENGTH_XY, "is2D": True, "positions_z": 0.0},
         "cutoffs": {"bond_1_5": BOND_CUTOFF_15, "bond_1_8": BOND_CUTOFF_18, "second_neighbour_shell": "1.5 <= r < 2.0", "query_max": SHELL_CUTOFF_MAX},
         "radius_of_gyration": "Unweighted mean and population standard deviation over bonded clusters; each cluster contributes once.",
         "q_eligibility": "coordination within r_cut=1.8 is at least 4; q histograms are fractions of eligible particles.",
+        "q_ordered_fraction": {"q4_threshold": Q_THRESHOLD, "q6_threshold": Q_THRESHOLD, "minimum_neighbors": Q_MIN_NEIGHBORS, "minimum_cluster_size": Q_MIN_CLUSTER_SIZE},
+        "n_last_frames": args.n_last_frames,
+        "frame_selection": "last available complete trajectory and moment frames matched by timestep",
+        "selected_timesteps": {} if frame is None else {str(key): sorted(group["timestep"].astype(int).tolist()) for key, group in frame.groupby("file_id")},
         "legacy_distribution_mapping": LEGACY_DISTRIBUTION_MAPPING,
         "feature_groups": FEATURE_GROUPS,
         "selected_directories": [str(run.path) for run in selected_runs],
@@ -604,36 +549,37 @@ def run_validation(selected_runs: list[RunInfo], output_path: Path, args: argpar
     summary_rows = []
     for run in selected_runs:
         logging.info("Validating %s", run.path)
-        result, validation = calculate_features(run, include_validation_data=True)
-        assert validation is not None
-        state_dir = validation_dir / f"shift_{run.shift:g}_lambda_{run.lambda_value:g}"
-        plots = plot_validation(state_dir, result, validation)
-        degree = validation["degree_18"]
-        summary_rows.append({
-            "file_id": result["file_id"], "timestep": validation["timestep"], "n_particles": len(degree),
-            "coordination_0": int(np.count_nonzero(degree == 0)), "coordination_1": int(np.count_nonzero(degree == 1)),
-            "coordination_2": int(np.count_nonzero(degree == 2)), "coordination_3": int(np.count_nonzero(degree == 3)),
-            "coordination_ge_4": int(np.count_nonzero(degree >= 4)), "bonded_cluster_count": validation["bonded_cluster_count"],
-            "largest": result["largest"], "mean_bonds_1_5": result["mean_bonds_1_5"], "mean_bonds_1_8": result["mean_bonds_1_8"],
-            "mean_second_neighbours": result["mean_second_neighbours"], "n_q_eligible": result["n_q_eligible"],
-            "fraction_q_eligible": result["fraction_q_eligible"], "mean_q4": result["mean_q4"], "mean_q6": result["mean_q6"],
-            "q4_histogram_sum": float(sum(result[name] for name in Q4_HISTOGRAM_FEATURES)),
-            "q6_histogram_sum": float(sum(result[name] for name in Q6_HISTOGRAM_FEATURES)),
-            **{name: str(path) for name, path in plots.items()},
-        })
-        selected_records.append({"path": str(run.path), "shift": run.shift, "lambda": run.lambda_value, "timestep": validation["timestep"]})
-        feature_rows.append(result)
+        for pair in last_common_frames(run.path / "traj.gz", run.path / "mu.gz", args.n_last_frames):
+            result, validation = calculate_features(run, include_validation_data=True, frame_pair=pair)
+            assert validation is not None
+            state_dir = validation_dir / f"shift_{run.shift:g}_lambda_{run.lambda_value:g}" / f"timestep_{validation['timestep']}"
+            plots = plot_validation(state_dir, result, validation)
+            degree = validation["degree_18"]
+            summary_rows.append({
+                "file_id": result["file_id"], "timestep": validation["timestep"], "n_particles": len(degree),
+                "coordination_0": int(np.count_nonzero(degree == 0)), "coordination_1": int(np.count_nonzero(degree == 1)),
+                "coordination_2": int(np.count_nonzero(degree == 2)), "coordination_3": int(np.count_nonzero(degree == 3)),
+                "coordination_ge_4": int(np.count_nonzero(degree >= 4)), "bonded_cluster_count": validation["bonded_cluster_count"],
+                "largest": result["largest"], "mean_bonds_1_5": result["mean_bonds_1_5"], "mean_bonds_1_8": result["mean_bonds_1_8"],
+                "mean_second_neighbours": result["mean_second_neighbours"], "n_q_eligible": result["n_q_eligible"],
+                "fraction_q_eligible": result["fraction_q_eligible"], "mean_q4": result["mean_q4"], "mean_q6": result["mean_q6"],
+                "q4_histogram_sum": float(sum(result[name] for name in Q4_HISTOGRAM_FEATURES)),
+                "q6_histogram_sum": float(sum(result[name] for name in Q6_HISTOGRAM_FEATURES)),
+                **{name: str(path) for name, path in plots.items()},
+            })
+            selected_records.append({"path": str(run.path), "shift": run.shift, "lambda": run.lambda_value, "timestep": validation["timestep"]})
+            feature_rows.append(result)
     summary = pd.DataFrame(summary_rows)
     summary.to_csv(validation_dir / "validation_summary.csv", index=False)
     (validation_dir / "validation_summary.txt").write_text(summary.to_string(index=False) + "\n", encoding="utf-8")
     (validation_dir / "selected_directories.json").write_text(json.dumps({"freud_version": freud.__version__, "selected": selected_records}, indent=2), encoding="utf-8")
-    features = pd.DataFrame(feature_rows).reindex(columns=OUTPUT_COLUMNS)
+    features = pd.DataFrame(feature_rows).reindex(columns=[*OUTPUT_COLUMNS, "timestep"])
     validate_feature_frame(features)
     validation_output = validation_dir / "validation_features.pickle"
     features.to_pickle(validation_output)
-    from feature_schema import load_and_validate_data
+    from ML_diffusion_map_testing import load_and_validate_data
     load_and_validate_data(validation_output, "both")
-    write_metadata(validation_output, selected_runs, 1, args)
+    write_metadata(validation_output, selected_runs, 1, args, features)
     return summary
 
 
@@ -659,17 +605,17 @@ def main() -> None:
         logging.info("Full-run mode explicitly selected: candidates=%d valid=%d workers=%d output=%s", len(runs), len(selected_runs), workers, args.output)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if workers == 1:
-        rows = [worker(run) for run in selected_runs]
+        rows = [worker((run, args.n_last_frames)) for run in selected_runs]
     else:
         with mp.Pool(processes=workers) as pool:
-            rows = pool.map(worker, selected_runs)
-    rows = [row for row in rows if row is not None]
+            rows = pool.map(worker, [(run, args.n_last_frames) for run in selected_runs])
+    rows = [row for run_rows in rows if run_rows is not None for row in run_rows]
     if not rows:
         raise RuntimeError("No feature rows were generated successfully.")
-    frame = pd.DataFrame(rows).reindex(columns=OUTPUT_COLUMNS)
+    frame = pd.DataFrame(rows).reindex(columns=[*OUTPUT_COLUMNS, "timestep"])
     validate_feature_frame(frame)
     frame.to_pickle(args.output)
-    write_metadata(args.output, selected_runs, workers, args)
+    write_metadata(args.output, selected_runs, workers, args, frame)
     logging.info("Wrote %d feature rows to %s", len(frame), args.output)
 
 

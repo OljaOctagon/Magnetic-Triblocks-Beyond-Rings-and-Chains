@@ -732,6 +732,23 @@ def _build_triptych_inputs(cfg):
         "orientation_pickle", inputs["crystallinity_pickle"]
     )
     df_orientation = pd.read_pickle(orient_path)
+    named_orientation = [f"orientation_{index:02d}" for index in range(24)]
+    if all(column in df_orientation for column in named_orientation):
+        required = {"file_id", "lambda", "shift", "p_q4", "p_q6", *named_orientation}
+        missing = required.difference(df_orientation.columns)
+        if missing:
+            raise ValueError(f"Frame-level triptych data is missing columns: {sorted(missing)}")
+        frame_data = df_orientation.loc[df_orientation["lambda"] <= lambda_max].copy()
+        if "timestep" in frame_data and frame_data.duplicated(["file_id", "timestep"]).any():
+            raise ValueError("Triptych input has duplicate run/timestep pairs.")
+        per_run = frame_data.groupby(["lambda", "shift", "file_id"], as_index=False)[[*named_orientation, "p_q4", "p_q6"]].mean()
+        per_state = per_run.groupby(["shift", "lambda"], as_index=False)[named_orientation].sum()
+        centers = (np.arange(24) + 0.5) * np.pi / 24
+        per_state = per_state.rename(columns=dict(zip(named_orientation, centers)))
+        per_state[0.0] = 0.0
+        per_state[np.pi] = 0.0
+        df2 = add_orientation_peaks(per_state, prominence=0.02, min_height=0.2, merge_60_120=True, merge_tol_rad=0.12)
+        return topo, df2, per_run[["shift", "lambda", "p_q6"]], per_run[["shift", "lambda", "p_q4"]], lambda_max
     for c in df_orientation.columns:
         if df_orientation[c].dtype == object:
             df_orientation[c] = pd.to_numeric(df_orientation[c], errors="coerce")
@@ -837,8 +854,11 @@ def plot_state_diagram_triptych(cfg):
 
     def make_topological_traces(df1, shift_col="shift", lambda_col="lambda"):
         df_filt = df1.loc[df1[lambda_col] <= LAMBDA_MAX].copy()
+        sys.path.insert(0, str(ROOT / "analysis"))
+        from topology_state_map import replica_weighted_cluster_sizes
+        df_filt["_weighted_size"] = replica_weighted_cluster_sizes(df_filt)
         counts = (
-            df_filt.groupby([lambda_col, shift_col, "structure_type"])["cluster_size"]
+            df_filt.groupby([lambda_col, shift_col, "structure_type"])["_weighted_size"]
             .sum()
             .unstack("structure_type", fill_value=0)
         )
@@ -942,7 +962,7 @@ def plot_state_diagram_triptych(cfg):
             showscale=False,
             customdata=customdata,
             hovertemplate=(
-                "shift=%{x}<br>λ=%{y}<br><b>top 2</b>: %{customdata[0]} (%{customdata[2]:.1%}) vs %{customdata[1]} (%{customdata[3]:.1%})<br>top-2 mass=%{customdata[4]:.1%}<br>total cluster size=%{customdata[5]:.0f}<extra></extra>"
+                "shift=%{x}<br>λ=%{y}<br><b>top 2</b>: %{customdata[0]} (%{customdata[2]:.1%}) vs %{customdata[1]} (%{customdata[3]:.1%})<br>top-2 mass=%{customdata[4]:.1%}<extra></extra>"
             ),
             name="topology",
         )

@@ -6,3 +6,5 @@ scikit-learn
 cmasher
 plotly
 kaleido
+freud-analysis
+networkx

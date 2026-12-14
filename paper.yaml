@@ -25,6 +25,7 @@ l1:
   raw_data_root: /media/karner/vsc3_backup_big/vsc4-backup/mag2patch_renormalized/mag2patch_renormalized
   run_glob: "mag2p_shift_*"
   workers: 1
+  n_last_frames: 1
   max_files: null
   validate_only: false
   mode: last

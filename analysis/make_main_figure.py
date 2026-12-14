@@ -136,7 +136,8 @@ def validate_coordinate_table(table: pd.DataFrame, metadata: dict[str, Any], dat
     numeric = [column for column in required if column not in {"file_id", "feature_set"}]
     validated = table.copy()
     validated[numeric] = validated[numeric].apply(pd.to_numeric, errors="coerce")
-    if not np.isfinite(validated[numeric].to_numpy(dtype=float)).all() or validated["file_id"].duplicated().any():
+    identity = ["file_id"] + (["timestep"] if "timestep" in validated else [])
+    if not np.isfinite(validated[numeric].to_numpy(dtype=float)).all() or validated.duplicated(identity).any():
         raise ValueError("Coordinate CSV contains invalid metadata or coordinate values.")
     count_path = data_dir / "state_point_counts.csv"
     if count_path.is_file():
@@ -158,7 +159,7 @@ def reconstruct_coordinates(metadata: dict[str, Any], groups: list[str], columns
         raise ValueError("Current preprocessing does not reproduce recorded reduced columns.")
     selected_k = int(metadata["selected_k"])
     _, embeddings, _ = analysis.compute_detailed_embeddings(matrices, [selected_k], selected_k)
-    return analysis.embedding_coordinate_table(df[analysis.META_COLUMNS].reset_index(drop=True), embeddings[(FEATURE_SET, selected_k)], FEATURE_SET, selected_k)
+    return analysis.embedding_coordinate_table(df[analysis.metadata_columns(df)].reset_index(drop=True), embeddings[(FEATURE_SET, selected_k)], FEATURE_SET, selected_k)
 
 
 def load_coordinates(data_dir: Path, metadata: dict[str, Any], groups: list[str], columns: list[str], args: argparse.Namespace) -> tuple[pd.DataFrame, dict[str, str]]:
@@ -212,7 +213,7 @@ def spectral_state_grids(coordinates: pd.DataFrame, limits: tuple[float, float],
     lambdas, shifts = np.sort(visible["lambda"].unique()), np.sort(visible["shift"].unique())
     grids = {}
     for index in indices:
-        stats = analysis.state_stat_table(visible[["lambda", "shift"]], visible[f"spectral_coordinate_{index}"].to_numpy(dtype=float))
+        stats = analysis.state_stat_table(visible, visible[f"spectral_coordinate_{index}"].to_numpy(dtype=float))
         grids[index] = analysis.state_grid(stats, "mean", lambdas, shifts)
     return grids, lambdas, shifts
 
